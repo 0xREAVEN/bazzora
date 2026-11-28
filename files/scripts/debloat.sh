@@ -50,7 +50,7 @@ rm -f "$BIBATA_TMP"
 test -f /usr/share/icons/Bibata-Modern-Ice/index.theme
 chmod -R u=rwX,go=rX /usr/share/icons/Bibata-Modern-Ice
 # /usr/share/icons/default/index.theme est fourni par le module files (files/system)
-# Les overrides Flatpak globaux sont déployés au démarrage via tmpfiles.d (voir bazzora-flatpak.conf)
+# Aucun réglage Flatpak n'est nécessaire : Flatpak expose /usr/share/icons dans /run/host/share/icons
 
 # Création de l'override de thème et d'optimisations Mutter Gaming Bazzora
 # check-alive-timeout n'est pas redéfini : la valeur de Bazzite (20 s, zz0-00-bazzite-desktop-silverblue-global)

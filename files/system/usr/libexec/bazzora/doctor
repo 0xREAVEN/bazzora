@@ -150,10 +150,16 @@ for unite in cockpit.socket cockpit.service; do
     [ "$ETAT" = "masked" ] && ok "$unite masqué" || ko "$unite non masqué ($ETAT)"
 done
 
-if [ -f /var/lib/flatpak/overrides/global ]; then
-    ok "Overrides Flatpak globaux en place (curseur / icônes)"
+# Ancien réglage Flatpak de Bazzora (chemin de curseur inexistant dans le bac à sable) : Flatpak
+# partage déjà les thèmes de l'hôte dans /run/host/share/icons, sans réglage.
+ANCIENS=""
+for f in /var/lib/flatpak/overrides/global "$HOME/.local/share/flatpak/overrides/global"; do
+    grep -qs '/run/host/usr/share/icons' "$f" && ANCIENS+="$f "
+done
+if [ -z "$ANCIENS" ]; then
+    ok "Flatpak : aucun ancien réglage de curseur"
 else
-    warn "Overrides Flatpak globaux absents (créés au prochain démarrage)"
+    warn "Ancien réglage Flatpak de curseur à supprimer : ${ANCIENS}(retirez-y les lignes « /usr/share/icons » et « XCURSOR_PATH », ou supprimez le fichier s'il ne contient rien d'autre)"
 fi
 
 # Indexeur de fichiers GNOME : les préfixes Wine doivent rester exclus (fuite mémoire de localsearch 3.12)

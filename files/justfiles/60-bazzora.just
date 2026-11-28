@@ -220,7 +220,7 @@ clean-bazzora:
 
 # FSR 4 global (RDNA 4) : fourni par Bazzite, « ujust global-fsr4 » (alias toggle-global-fsr4).
 
-# Active/Désactive le HDR et Wayland natif sous Proton (sans Gamescope) ou affiche les Nits EDID de l'écran
+# Active/Désactive le HDR et Wayland natif sous Proton (sans Gamescope) ou affiche l'état HDR des écrans
 [group("gaming")]
 toggle-proton-hdr:
     #!/usr/bin/bash
@@ -230,27 +230,31 @@ toggle-proton-hdr:
     echo "Active le pilote Wayland natif de Proton et le pass-through HDR direct vers Mutter."
     echo "Astuce : Réglez la luminosité SDR du bureau via le curseur du menu rapide GNOME (40-60%)."
     echo ""
-    read -p "Voulez-vous (A)ctiver globalement, (D)ésactiver, ou (I)nspecter les Nits HDR de l'écran ? " choice
+    read -p "Voulez-vous (A)ctiver globalement, (D)ésactiver, ou (I)nspecter l'état HDR des écrans ? " choice
     case "$choice" in
         A|a)
             mkdir -p "$HOME/.config/environment.d"
             printf "PROTON_ENABLE_WAYLAND=1\nPROTON_ENABLE_HDR=1\n" > "$FILE"
             echo -e "✅ \033[32mActivé\033[0m : PROTON_ENABLE_WAYLAND=1 & PROTON_ENABLE_HDR=1"
             echo "Reconnectez votre session GNOME (ou utilisez ces variables par jeu dans Steam)."
+            echo "Utilisez un Proton récent (dernier GE-Proton via ProtonPlus) : avec GE-Proton10-34, la fenêtre du jeu restait invisible."
             ;;
         D|d)
             rm -f "$FILE"
             echo -e "❌ \033[31mDésactivé\033[0m : Configuration globale Proton Wayland/HDR retirée."
             ;;
         I|i)
-            echo -e "\n🔍 \033[1mMétadonnées HDR (EDID) rapportées par votre écran au noyau :\033[0m"
-            if command -v drm_info >/dev/null 2>&1; then
-                drm_info | grep -A 8 "HDR_OUTPUT_METADATA" || echo "Aucune métadonnée HDR active détectée."
-            elif command -v gdctl >/dev/null 2>&1; then
-                gdctl show || true
+            echo -e "\n🔍 \033[1mMode couleur de chaque écran (GNOME)\033[0m"
+            echo "bt2100 = HDR actif ; default = SDR. « supported-color-modes » liste ce que l'écran accepte."
+            if command -v gdctl >/dev/null 2>&1; then
+                gdctl show --verbose | grep -E "Monitor |color-mode|supported-color-modes" \
+                    || echo "Aucune information de mode couleur renvoyée par gdctl."
             else
-                echo "Outil drm_info/gdctl non disponible."
+                echo "gdctl indisponible : voir Paramètres › Écrans."
             fi
+            echo ""
+            echo "Variables Proton de la session :"
+            systemctl --user show-environment | grep -E "^PROTON_ENABLE_(WAYLAND|HDR)=" || echo "  (aucune : HDR Proton global désactivé)"
             ;;
         *) echo "Action annulée." ;;
     esac
