@@ -1,5 +1,0 @@
-[Context]
-filesystems=/usr/share/icons:ro;
-
-[Environment]
-XCURSOR_PATH=/run/host/usr/share/icons

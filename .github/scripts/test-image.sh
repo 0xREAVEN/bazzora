@@ -159,13 +159,11 @@ for fichier in \
     /etc/environment.d/10-amd-gaming.conf \
     /etc/sysctl.d/99-bazzora-gaming.conf \
     /etc/sysctl.d/99-bazzora-anticheat.conf \
-    /etc/tmpfiles.d/bazzora-flatpak.conf \
     /etc/tmpfiles.d/bazzora-thp.conf \
     /etc/tmpfiles.d/bazzora-anticheat.conf \
     /etc/profile.d/bazzora-firstrun.sh \
     /etc/profile.d/bazzora-starship.sh \
     /etc/fastfetch/config.jsonc \
-    /usr/share/bazzora/flatpak/overrides-global \
     /usr/share/backgrounds/bazzora/background.jpg \
     /usr/share/icons/Bibata-Modern-Ice/index.theme \
     /usr/share/icons/default/index.theme \
@@ -235,8 +233,7 @@ else
 fi
 
 if dans_image systemd-tmpfiles --dry-run --create \
-        /etc/tmpfiles.d/bazzora-flatpak.conf /etc/tmpfiles.d/bazzora-thp.conf \
-        /etc/tmpfiles.d/bazzora-anticheat.conf >/tmp/tmpfiles.log 2>&1; then
+        /etc/tmpfiles.d/bazzora-thp.conf /etc/tmpfiles.d/bazzora-anticheat.conf >/tmp/tmpfiles.log 2>&1; then
     ok "règles tmpfiles.d valides"
 else
     ko "règles tmpfiles.d invalides"
