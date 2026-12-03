@@ -159,11 +159,13 @@ modules:
         - speech-dispatcher
         - speech-dispatcher-espeak-ng
 
-  # 3. Services systemd : démon LACT natif + verrouillage de l'administration web Cockpit
+  # 3. Services systemd : démon LACT natif, arguments noyau anti-triche + verrouillage de l'administration web Cockpit
   - type: systemd
     system:
       enabled:
         - lactd.service
+        # Ajoute au premier démarrage les arguments noyau requis par Easy Anti-Cheat (Fortnite…)
+        - bazzora-kargs.service
       # Masqués même si les paquets sont absents : empêche toute réactivation (ujust, container, layering)
       masked:
         - cockpit.socket

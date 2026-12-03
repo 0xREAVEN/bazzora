@@ -1,0 +1,18 @@
+[Unit]
+Description=Bazzora : arguments noyau requis par Easy Anti-Cheat
+Documentation=https://github.com/0xREAVEN/bazzora
+# Après la configuration matérielle de Bazzite, qui pose ses propres arguments noyau puis
+# redémarre une fois au premier démarrage.
+After=bazzite-hardware-setup.service rpm-ostreed.service
+ConditionPathExists=/run/ostree-booted
+# Ne se lance que si au moins un argument manque sur la ligne de commande du noyau
+ConditionKernelCommandLine=|!lockdown=integrity
+ConditionKernelCommandLine=|!iommu.passthrough=0
+ConditionKernelCommandLine=|!sysctl.kernel.kexec_load_disabled=1
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/bazzora/kargs
+
+[Install]
+WantedBy=multi-user.target

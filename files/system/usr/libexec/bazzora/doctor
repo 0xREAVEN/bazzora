@@ -137,13 +137,27 @@ fi
 SWAP=$(swapon --noheadings --show=NAME 2>/dev/null | grep -c zram || true)
 [ "${SWAP:-0}" -ge 1 ] && ok "Swap ZRAM actif" || warn "Aucun swap ZRAM actif"
 
-# Prérequis Easy Anti-Cheat Linux v2 appliqués par Bazzora (détail complet : « ujust check-anticheat »)
-LOCKDOWN=$(sed -n 's/.*\[\(.*\)\].*/\1/p' /sys/kernel/security/lockdown 2>/dev/null)
-case "$LOCKDOWN" in
-    integrity|confidentiality) ok "Lockdown du noyau : $LOCKDOWN" ;;
-    *) ko "Lockdown du noyau : ${LOCKDOWN:-indisponible} (integrity attendu, voir « systemctl status systemd-tmpfiles-setup »)" ;;
-esac
-[ "$(cat /proc/sys/kernel/kexec_load_disabled 2>/dev/null)" = "1" ] && ok "Kexec désactivé" || ko "Kexec actif (kernel.kexec_load_disabled = 0, voir « systemctl status systemd-sysctl »)"
+# Arguments noyau requis par Easy Anti-Cheat Linux v2, posés par bazzora-kargs.service
+# (Easy Anti-Cheat lit la ligne de commande du noyau ; détail complet : « ujust check-anticheat »)
+CMDLINE=" $(cat /proc/cmdline) "
+MANQUANTS=""
+for argument in lockdown=integrity iommu.passthrough=0 sysctl.kernel.kexec_load_disabled=1; do
+    case "$CMDLINE" in *" $argument "*) ;; *) MANQUANTS+="$argument " ;; esac
+done
+if [ -z "$MANQUANTS" ]; then
+    ok "Arguments noyau anti-triche actifs (lockdown, IOMMU, kexec désactivé)"
+else
+    ENREGISTRES=" $(rpm-ostree kargs 2>/dev/null) "
+    RESTE=""
+    for argument in $MANQUANTS; do
+        case "$ENREGISTRES" in *" $argument "*) ;; *) RESTE+="$argument " ;; esac
+    done
+    if [ -z "$RESTE" ]; then
+        warn "Arguments noyau anti-triche enregistrés : redémarrez pour les appliquer"
+    else
+        ko "Arguments noyau anti-triche absents : ${RESTE}(voir « systemctl status bazzora-kargs »)"
+    fi
+fi
 
 for unite in cockpit.socket cockpit.service; do
     ETAT=$(systemctl is-enabled "$unite" 2>/dev/null || true)

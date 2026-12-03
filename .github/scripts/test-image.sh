@@ -148,6 +148,7 @@ fin
 section "4. Services systemd"
 etat() { dans_image systemctl is-enabled "$1" 2>/dev/null || true; }
 [ "$(etat lactd.service)" = "enabled" ] && ok "lactd.service activé" || ko "lactd.service non activé ($(etat lactd.service))"
+[ "$(etat bazzora-kargs.service)" = "enabled" ] && ok "bazzora-kargs.service activé" || ko "bazzora-kargs.service non activé ($(etat bazzora-kargs.service))"
 for unite in cockpit.socket cockpit.service; do
     [ "$(etat "$unite")" = "masked" ] && ok "$unite masqué" || ko "$unite non masqué ($(etat "$unite"))"
 done
@@ -158,9 +159,8 @@ section "5. Fichiers de configuration"
 for fichier in \
     /etc/environment.d/10-amd-gaming.conf \
     /etc/sysctl.d/99-bazzora-gaming.conf \
-    /etc/sysctl.d/99-bazzora-anticheat.conf \
     /etc/tmpfiles.d/bazzora-thp.conf \
-    /etc/tmpfiles.d/bazzora-anticheat.conf \
+    /usr/lib/systemd/system/bazzora-kargs.service \
     /etc/profile.d/bazzora-firstrun.sh \
     /etc/profile.d/bazzora-starship.sh \
     /etc/fastfetch/config.jsonc \
@@ -168,6 +168,7 @@ for fichier in \
     /usr/share/icons/Bibata-Modern-Ice/index.theme \
     /usr/share/icons/default/index.theme \
     /usr/libexec/bazzora/pin-deployment \
+    /usr/libexec/bazzora/kargs \
     /usr/libexec/bazzora/doctor \
     /usr/share/bazzora/ujust-masked.list \
     /usr/lib/tuned/profiles/throughput-performance-bazzora/tuned.conf \
@@ -193,7 +194,7 @@ else
     ko "ppd.conf : le mode performance n'utilise pas le profil tuned Bazzora"
 fi
 
-for script in pin-deployment doctor; do
+for script in pin-deployment doctor kargs; do
     if dans_image test -x "/usr/libexec/bazzora/$script"; then
         ok "$script exécutable"
     else
@@ -226,14 +227,15 @@ fin
 section "6. Syntaxe des scripts et configurations"
 if dans_image bash -n /etc/profile.d/bazzora-firstrun.sh /etc/profile.d/bazzora-starship.sh \
     && dans_image bash -n /usr/libexec/bazzora/pin-deployment \
-    && dans_image bash -n /usr/libexec/bazzora/doctor; then
+    && dans_image bash -n /usr/libexec/bazzora/doctor \
+    && dans_image bash -n /usr/libexec/bazzora/kargs; then
     ok "scripts shell valides"
 else
     ko "erreur de syntaxe dans un script shell"
 fi
 
 if dans_image systemd-tmpfiles --dry-run --create \
-        /etc/tmpfiles.d/bazzora-thp.conf /etc/tmpfiles.d/bazzora-anticheat.conf >/tmp/tmpfiles.log 2>&1; then
+        /etc/tmpfiles.d/bazzora-thp.conf >/tmp/tmpfiles.log 2>&1; then
     ok "règles tmpfiles.d valides"
 else
     ko "règles tmpfiles.d invalides"
