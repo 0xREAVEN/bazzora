@@ -34,6 +34,9 @@ Aucun gain de performance n'est revendiqué : les réglages ci-dessous n'ont pas
 * Upgrade FSR 4 global pour les Radeon RDNA 4 : `ujust global-fsr4`.
 * Police Fira Code et symboles Nerd Fonts (paquet `nerd-fonts`, repli fontconfig) : utilisés par le terminal et le prompt Starship.
 * Raccourcis `Ctrl+Alt+T` (Ptyxis) et `Ctrl+Maj+Échap` (Mission Center).
+* Easy Anti-Cheat Linux v2 (Fortnite) : `ujust check-anticheat` vérifie le PC, `ujust check-anticheat --set-kargs` pose les
+  arguments noyau requis (`lockdown=integrity`, IOMMU, kexec désactivé) et `--unset-kargs` les retire. Le lockdown interdit
+  l'undervolt du processeur par logiciel et l'hibernation ; il est sans effet sur LACT.
 
 ## Ajouts
 
@@ -57,8 +60,7 @@ Aucun gain de performance n'est revendiqué : les réglages ci-dessous n'ont pas
 | THP | `defrag = defer+madvise`, `max_ptes_none = 409` | Change la politique de défragmentation des huge pages (elles restent en mode `madvise`). | [bazzora-thp.conf](files/system/etc/tmpfiles.d/bazzora-thp.conf) |
 | Audio | PipeWire `min-quantum = 256` | Plancher anti-craquements : aucune application ne descend sous 256 échantillons (≈ 5,3 ms à 48 kHz). Le quantum par défaut reste 1024 ; ce n'est pas une baisse de latence. | [10-bazzora-gaming.conf](files/system/etc/pipewire/pipewire.conf.d/10-bazzora-gaming.conf) |
 | Souris | `accel-profile = 'flat'` | Pas d'accélération du pointeur. | [debloat.sh](files/scripts/debloat.sh) |
-| Anti-triche | arguments noyau `lockdown=integrity`, `iommu.passthrough=0`, `sysctl.kernel.kexec_load_disabled=1` | Prérequis d'Easy Anti-Cheat Linux v2 (Fortnite), qui lit la ligne de commande du noyau. Ajoutés au premier démarrage par un service, actifs après un redémarrage. Le lockdown interdit de modifier le noyau en cours d'exécution : modules non signés, `/dev/mem`, registres CPU (undervolt du processeur par logiciel), hibernation. Sans effet sur LACT. Pour y renoncer : `sudo systemctl disable bazzora-kargs.service`. | [bazzora-kargs.service](files/system/usr/lib/systemd/system/bazzora-kargs.service), [kargs](files/system/usr/libexec/bazzora/kargs) |
-| Indexeur de fichiers | préfixes Wine (`system.reg`), `drive_c`, `compatdata`, `steamapps`, `shadercache` exclus | LocalSearch n'analyse plus les exécutables Windows des jeux (boucle d'erreurs et fuite mémoire constatées avec localsearch 3.12). | idem |
+| Indexeur de fichiers | préfixes Wine (`system.reg`), `drive_c`, `compatdata`, `steamapps`, `shadercache` exclus | LocalSearch n'analyse plus les exécutables Windows des jeux (boucle d'erreurs et fuite mémoire constatées avec localsearch 3.12). | [debloat.sh](files/scripts/debloat.sh) |
 
 ## Retraits
 
@@ -82,7 +84,7 @@ Liste complète et commentée dans [recipe.yml](recipes/recipe.yml) : 88 paquets
 L'initramfs est reconstruit pendant le build : sans cela, celui de Bazzite continuerait de charger au démarrage
 les modules retirés (adaptateur GameCube, Looking Glass, System76).
 
-Les recettes ujust de Bazzite sans objet ici (Steam Deck, Decky, Framework, Nvidia, Intel, CEC…) sont masquées
+Les recettes ujust de Bazzite sans objet ici (Decky, Framework, Nvidia, Intel, CEC, HTPC…) sont masquées
 de la liste mais restent appelables par leur nom : voir [ujust-masked.list](files/system/usr/share/bazzora/ujust-masked.list).
 
 ---
@@ -93,7 +95,8 @@ de la liste mais restent appelables par leur nom : voir [ujust-masked.list](file
 ujust bazzora-update            # Mise à jour système, Flatpaks, Homebrew, Distrobox (épingle d'abord le déploiement actuel)
 ujust bazzora-doctor            # Diagnostic en lecture seule : image, GPU, réglages, services
 ujust toggle-amdgpu-overdrive   # Ajoute le bit overdrive (0x4000) au masque amdgpu, comme Bazzite, pour LACT
-ujust toggle-proton-hdr         # Proton Wayland + HDR pour tous les jeux, ou lecture des métadonnées HDR de l'écran
+ujust toggle-proton-hdr         # Proton Wayland + HDR pour tous les jeux, ou état HDR de chaque écran (Proton récent requis)
+ujust check-anticheat           # (Bazzite) Prérequis Easy Anti-Cheat ; --set-kargs pose les arguments noyau
 ujust global-fsr4               # (Bazzite) Upgrade FSR 4 global sur RDNA 4
 ujust configure-snapshots       # (Bazzite) Snapshots snapper de /var/home
 ujust toggle-flatpak-setup      # Active ou coupe l'installation automatique des Flatpaks au démarrage
@@ -140,7 +143,7 @@ systemctl reboot
   sans changer de version majeure. Le passage à Fedora 46 se fait en changeant `image-version` dans une PR testée ;
   la CI et l'ISO lisent cette valeur.
 * **Mises à jour découpées** : l'image est reconstruite en couches stables (`build-chunked-oci`), si bien qu'une mise à jour
-  ne télécharge que les couches modifiées. La première mise à jour après ce changement télécharge l'image entière une fois.
+  ne télécharge que les couches modifiées.
 * **Retour arrière** : `rpm-ostree rollback && systemctl reboot`, ou choisir le déploiement précédent dans le menu de démarrage.
 * **Version de secours épinglée** : avant chaque mise à jour, `ujust bazzora-update` épingle le déploiement en cours.
   Une seule épingle Bazzora existe à la fois ; les épingles manuelles (`ostree admin pin`) ne sont jamais touchées.

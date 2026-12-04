@@ -60,7 +60,7 @@ section "2. Commandes ujust"
 if dans_image ujust --summary >/tmp/ujust.txt 2>&1; then
     ok "le justfile ujust complet se charge (aucune recette en double)"
     for recette in bazzora-update bazzora-doctor restore-skel setup-gsconnect manage-vscode \
-                   toggle-amdgpu-overdrive global-fsr4 toggle-proton-hdr \
+                   toggle-amdgpu-overdrive global-fsr4 check-anticheat toggle-proton-hdr \
                    toggle-flatpak-setup clean-bazzora setup-brew; do
         if tr ' ' '\n' </tmp/ujust.txt | grep -qx "$recette"; then
             ok "recette ujust présente : $recette"
@@ -148,7 +148,6 @@ fin
 section "4. Services systemd"
 etat() { dans_image systemctl is-enabled "$1" 2>/dev/null || true; }
 [ "$(etat lactd.service)" = "enabled" ] && ok "lactd.service activé" || ko "lactd.service non activé ($(etat lactd.service))"
-[ "$(etat bazzora-kargs.service)" = "enabled" ] && ok "bazzora-kargs.service activé" || ko "bazzora-kargs.service non activé ($(etat bazzora-kargs.service))"
 for unite in cockpit.socket cockpit.service; do
     [ "$(etat "$unite")" = "masked" ] && ok "$unite masqué" || ko "$unite non masqué ($(etat "$unite"))"
 done
@@ -160,7 +159,6 @@ for fichier in \
     /etc/environment.d/10-amd-gaming.conf \
     /etc/sysctl.d/99-bazzora-gaming.conf \
     /etc/tmpfiles.d/bazzora-thp.conf \
-    /usr/lib/systemd/system/bazzora-kargs.service \
     /etc/profile.d/bazzora-firstrun.sh \
     /etc/profile.d/bazzora-starship.sh \
     /etc/fastfetch/config.jsonc \
@@ -168,7 +166,6 @@ for fichier in \
     /usr/share/icons/Bibata-Modern-Ice/index.theme \
     /usr/share/icons/default/index.theme \
     /usr/libexec/bazzora/pin-deployment \
-    /usr/libexec/bazzora/kargs \
     /usr/libexec/bazzora/doctor \
     /usr/share/bazzora/ujust-masked.list \
     /usr/lib/tuned/profiles/throughput-performance-bazzora/tuned.conf \
@@ -194,7 +191,7 @@ else
     ko "ppd.conf : le mode performance n'utilise pas le profil tuned Bazzora"
 fi
 
-for script in pin-deployment doctor kargs; do
+for script in pin-deployment doctor; do
     if dans_image test -x "/usr/libexec/bazzora/$script"; then
         ok "$script exécutable"
     else
@@ -227,8 +224,7 @@ fin
 section "6. Syntaxe des scripts et configurations"
 if dans_image bash -n /etc/profile.d/bazzora-firstrun.sh /etc/profile.d/bazzora-starship.sh \
     && dans_image bash -n /usr/libexec/bazzora/pin-deployment \
-    && dans_image bash -n /usr/libexec/bazzora/doctor \
-    && dans_image bash -n /usr/libexec/bazzora/kargs; then
+    && dans_image bash -n /usr/libexec/bazzora/doctor; then
     ok "scripts shell valides"
 else
     ko "erreur de syntaxe dans un script shell"

@@ -13,9 +13,10 @@ install-openrazer
 toggle-nvk
 toggle-i915-sleep-fix
 
-# --- TV HDMI-CEC ---
+# --- TV HDMI-CEC / HTPC en mode Gaming ---
 cec-mode
 cec-sleep
+configure-htpc-auto-hdr
 
 # --- Laptops / Framework / ROG ---
 enable-framework-fan-control
@@ -24,8 +25,6 @@ disable-framework-automount
 asus
 
 # --- Consoles portables / Steam Deck / Decky ---
-set-default-desktop
-set-default-game-mode
 setup-decky
 get-decky-bazzite-buddy
 get-decky-lossless-scaling
