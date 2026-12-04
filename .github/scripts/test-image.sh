@@ -225,6 +225,13 @@ else
     ko "policy.json : aucune règle pour ghcr.io/0xreaven/bazzora"
 fi
 
+# Secure Boot : l'installateur (disk_config/iso.toml) enrôle cette clé avec mokutil
+if dans_image test -s /etc/pki/akmods/certs/akmods-ublue.der && dans_image test -x /usr/bin/mokutil; then
+    ok "clé Secure Boot Universal Blue et mokutil présents (enrôlement à l'installation)"
+else
+    ko "clé /etc/pki/akmods/certs/akmods-ublue.der ou mokutil absent : l'ISO ne peut plus préparer Secure Boot"
+fi
+
 # Identité : bannière et image-info.json décrivent Bazzora
 NOM_IMAGE=$(dans_image jq -r '."image-name"' /usr/share/ublue-os/image-info.json 2>/dev/null || true)
 [ "$NOM_IMAGE" = "bazzora" ] && ok "image-info.json : image-name = bazzora" || ko "image-info.json : image-name = ${NOM_IMAGE:-illisible}"

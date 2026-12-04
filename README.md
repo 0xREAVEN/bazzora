@@ -124,6 +124,10 @@ ujust manage-vscode install     # Installe ou retire VS Code via Homebrew
    Sous Windows : `cmd /c copy /b bazzora-latest.iso.part* bazzora-latest.iso`, puis comparer `Get-FileHash bazzora-latest.iso -Algorithm SHA256`
    au fichier `-CHECKSUM` (la vérification de la signature demande `cosign`).
 3. Copier l'ISO sur une clé [Ventoy](https://www.ventoy.net/) ou la flasher avec [BalenaEtcher](https://etcher.balena.io/), puis démarrer dessus.
+   L'installateur (Anaconda, construit par [bootc-image-builder](disk_config/iso.toml)) ne demande que le disque ;
+   compte, langue et fuseau horaire se règlent au premier démarrage.
+4. **Secure Boot activé** : au premier redémarrage, l'écran bleu MOK Manager demande d'enrôler la clé Universal Blue :
+   **Enroll MOK**, **Continue**, mot de passe `universalblue` (clavier QWERTY). À défaut : `ujust enroll-secure-boot-key`.
 
 ### Rebase depuis Bazzite ou Silverblue
 ```bash
@@ -140,7 +144,7 @@ systemctl reboot
 
 * **Version Fedora maîtrisée** : la recette suit `bazzite-gnome:stable-45`, qui reçoit chaque jour les mises à jour de Bazzite
   sans changer de version majeure. Le passage à Fedora 46 se fait en changeant `image-version` dans une PR testée ;
-  la CI et l'ISO lisent cette valeur.
+  la CI lit cette valeur et l'ISO suit l'image `latest`.
 * **Mises à jour découpées** : l'image est reconstruite en couches stables (`build-chunked-oci`), si bien qu'une mise à jour
   ne télécharge que les couches modifiées.
 * **Retour arrière** : `rpm-ostree rollback && systemctl reboot`, ou choisir le déploiement précédent dans le menu de démarrage.
