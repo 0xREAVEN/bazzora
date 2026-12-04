@@ -92,7 +92,7 @@ de la liste mais restent appelables par leur nom : voir [ujust-masked.list](file
 ## Commandes `ujust`
 
 ```bash
-ujust bazzora-update            # Mise à jour système, Flatpaks, Homebrew, Distrobox (épingle d'abord le déploiement actuel)
+ujust update                    # (Bazzite) Mise à jour système, Flatpaks, Homebrew ; automatique chaque nuit (uupd)
 ujust bazzora-doctor            # Diagnostic en lecture seule : image, GPU, réglages, services
 ujust toggle-amdgpu-overdrive   # Ajoute le bit overdrive (0x4000) au masque amdgpu, comme Bazzite, pour LACT
 ujust toggle-proton-hdr         # Proton Wayland + HDR pour tous les jeux, ou état HDR de chaque écran (Proton récent requis)
@@ -103,7 +103,6 @@ ujust toggle-flatpak-setup      # Active ou coupe l'installation automatique des
 ujust clean-bazzora             # Nettoie Flatpaks inutilisés, cache Homebrew et métadonnées rpm-ostree
 ujust restore-skel              # Copie les configurations de /etc/skel dans $HOME
 ujust setup-gsconnect           # Ouvre ou ferme les ports du pare-feu pour GSConnect
-ujust setup-brew                # Installe bbrew (interface Homebrew)
 ujust manage-vscode install     # Installe ou retire VS Code via Homebrew
 ```
 
@@ -145,7 +144,8 @@ systemctl reboot
 * **Mises à jour découpées** : l'image est reconstruite en couches stables (`build-chunked-oci`), si bien qu'une mise à jour
   ne télécharge que les couches modifiées.
 * **Retour arrière** : `rpm-ostree rollback && systemctl reboot`, ou choisir le déploiement précédent dans le menu de démarrage.
-* **Version de secours épinglée** : avant chaque mise à jour, `ujust bazzora-update` épingle le déploiement en cours.
+* **Version de secours épinglée** : avant chaque mise à jour par uupd (celle de la nuit comme `ujust update`), le déploiement
+  en cours est épinglé ([10-bazzora-pin.conf](files/system/usr/lib/systemd/system/uupd.service.d/10-bazzora-pin.conf)).
   Une seule épingle Bazzora existe à la fois ; les épingles manuelles (`ostree admin pin`) ne sont jamais touchées.
 * **Publication testée** : chaque build est publié sous le tag `candidate`, puis vérifié en deux temps :
   - tests de fumée dans un conteneur : conformité `bootc`, chargement de `ujust`, paquets retirés et conservés, services

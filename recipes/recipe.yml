@@ -68,7 +68,7 @@ modules:
         # le Ryzen 9800X3D a un iGPU en plus de la Radeon. Seule son interface graphique est retirée.
         - cardwire-gui
 
-        # --- Ancien gestionnaire de mises à jour (remplacé par ujust bazzora-update) ---
+        # --- Ancien gestionnaire de mises à jour (Bazzite met à jour par uupd : « ujust update ») ---
         # et KDE Frameworks qu'il est seul à utiliser
         - bazzite-updater
         - kf6-breeze-icons
