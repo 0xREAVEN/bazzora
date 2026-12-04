@@ -137,8 +137,9 @@ fi
 SWAP=$(swapon --noheadings --show=NAME 2>/dev/null | grep -c zram || true)
 [ "${SWAP:-0}" -ge 1 ] && ok "Swap ZRAM actif" || warn "Aucun swap ZRAM actif"
 
-# Arguments noyau requis par Easy Anti-Cheat Linux v2, posés par bazzora-kargs.service
-# (Easy Anti-Cheat lit la ligne de commande du noyau ; détail complet : « ujust check-anticheat »)
+# Arguments noyau requis par Easy Anti-Cheat Linux v2 (Fortnite…), qui lit la ligne de commande du noyau.
+# Optionnels : c'est la recette de Bazzite « ujust check-anticheat --set-kargs » qui les pose (et
+# --unset-kargs qui les retire), après ses propres vérifications (Secure Boot, IOMMU, modules signés).
 CMDLINE=" $(cat /proc/cmdline) "
 MANQUANTS=""
 for argument in lockdown=integrity iommu.passthrough=0 sysctl.kernel.kexec_load_disabled=1; do
@@ -155,7 +156,7 @@ else
     if [ -z "$RESTE" ]; then
         warn "Arguments noyau anti-triche enregistrés : redémarrez pour les appliquer"
     else
-        ko "Arguments noyau anti-triche absents : ${RESTE}(voir « systemctl status bazzora-kargs »)"
+        warn "Arguments noyau anti-triche absents (optionnel, pour Fortnite et Easy Anti-Cheat : « ujust check-anticheat --set-kargs »)"
     fi
 fi
 
