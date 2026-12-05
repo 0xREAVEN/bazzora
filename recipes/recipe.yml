@@ -3,7 +3,7 @@ description: Image Bazzite-GNOME debloatée et optimisée pour PC Gaming Full AM
 base-image: ghcr.io/ublue-os/bazzite-gnome
 # Version Fedora suivie : « stable-<N> » reçoit chaque jour les mises à jour de Bazzite pour Fedora N,
 # sans jamais changer de version majeure. Pour passer à Fedora N+1, modifier ce tag dans une PR :
-# la CI (image de comparaison des tests) et l'ISO lisent cette valeur, rien d'autre n'est à changer.
+# la CI (image de comparaison des tests) et l'ISO (dépôts Fedora de l'installateur) lisent cette valeur, rien d'autre n'est à changer.
 image-version: stable-45
 
 # Les builds sont publiés sous le tag « candidate » uniquement.
@@ -68,7 +68,7 @@ modules:
         # le Ryzen 9800X3D a un iGPU en plus de la Radeon. Seule son interface graphique est retirée.
         - cardwire-gui
 
-        # --- Ancien gestionnaire de mises à jour (remplacé par ujust bazzora-update) ---
+        # --- Ancien gestionnaire de mises à jour (Bazzite met à jour par uupd : « ujust update ») ---
         # et KDE Frameworks qu'il est seul à utiliser
         - bazzite-updater
         - kf6-breeze-icons

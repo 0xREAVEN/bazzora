@@ -44,6 +44,10 @@ jobs:
           recipe: recipe.yml
           cosign_private_key: ${{ secrets.SIGNING_SECRET }}
           registry_token: ${{ github.token }}
+          # En minuscules, comme IMAGE : le module signing écrit ce nom dans /etc/containers/policy.json,
+          # et une règle « ghcr.io/0xREAVEN/bazzora » ne correspond jamais à l'image réelle
+          # ghcr.io/0xreaven/bazzora (comparaison sensible à la casse).
+          registry_namespace: 0xreaven
           pr_event_number: ${{ github.event.number }}
 
           # Libère l'espace disque du runner avant le build (image de 8 Go)
