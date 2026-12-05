@@ -144,7 +144,7 @@ systemctl reboot
 
 * **Version Fedora maîtrisée** : la recette suit `bazzite-gnome:stable-45`, qui reçoit chaque jour les mises à jour de Bazzite
   sans changer de version majeure. Le passage à Fedora 46 se fait en changeant `image-version` dans une PR testée ;
-  la CI lit cette valeur et l'ISO suit l'image `latest`.
+  la CI et l'ISO lisent cette valeur.
 * **Mises à jour découpées** : l'image est reconstruite en couches stables (`build-chunked-oci`), si bien qu'une mise à jour
   ne télécharge que les couches modifiées.
 * **Retour arrière** : `rpm-ostree rollback && systemctl reboot`, ou choisir le déploiement précédent dans le menu de démarrage.

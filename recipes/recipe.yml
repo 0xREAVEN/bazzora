@@ -3,7 +3,7 @@ description: Image Bazzite-GNOME debloatée et optimisée pour PC Gaming Full AM
 base-image: ghcr.io/ublue-os/bazzite-gnome
 # Version Fedora suivie : « stable-<N> » reçoit chaque jour les mises à jour de Bazzite pour Fedora N,
 # sans jamais changer de version majeure. Pour passer à Fedora N+1, modifier ce tag dans une PR :
-# la CI (image de comparaison des tests) lit cette valeur, et l'ISO suit l'image « latest » : rien d'autre n'est à changer.
+# la CI (image de comparaison des tests) et l'ISO (dépôts Fedora de l'installateur) lisent cette valeur, rien d'autre n'est à changer.
 image-version: stable-45
 
 # Les builds sont publiés sous le tag « candidate » uniquement.

@@ -38,11 +38,22 @@ jobs:
     steps:
       - name: Libération d'espace disque
         uses: ublue-os/remove-unwanted-software@695eb75bc387dbcd9685a8e72d23439d8686cba6
-        with:
-          remove-codeql: true
 
       - name: Checkout Repository
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Version Fedora de la recette
+        id: fedora
+        run: |
+          set -euo pipefail
+          # image-version (« stable-45 ») donne la version Fedora des dépôts de l'installateur
+          TAG=$(yq -r '.["image-version"]' recipes/recipe.yml)
+          VERSION="${TAG##*-}"
+          if ! [[ "${VERSION}" =~ ^[0-9]+$ ]]; then
+            echo "::error::image-version « ${TAG} » ne contient pas de version Fedora (attendu : stable-<N>)"
+            exit 1
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
 
       - name: Connexion au registre
         run: echo "${{ github.token }}" | sudo podman login ghcr.io -u "${{ github.actor }}" --password-stdin
@@ -56,7 +67,13 @@ jobs:
           image: ${{ env.IMAGE }}
           chown: "1001:1001"
           types: anaconda-iso
-          additional-args: --use-librepo=True
+          # L'image se déclare « bazzite » (os-release) : bootc-image-builder ne connaît pas de dépôts
+          # « bazzite-45 » pour l'environnement de l'installateur et s'arrête. On lui donne ceux de Fedora,
+          # dont Bazzite dérive (les paquets de Bazzora eux-mêmes viennent de l'image, pas de ces dépôts).
+          additional-args: >-
+            --use-librepo=True
+            --force-repo https://dl.fedoraproject.org/pub/fedora/linux/releases/${{ steps.fedora.outputs.version }}/Everything/x86_64/os/
+            --force-repo https://dl.fedoraproject.org/pub/fedora/linux/updates/${{ steps.fedora.outputs.version }}/Everything/x86_64/
 
       - name: Somme de contrôle
         id: iso
