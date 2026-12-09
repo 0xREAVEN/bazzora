@@ -315,6 +315,173 @@ toggle-amdgpu-overdrive:
     esac
 
 # ==================================================
+# 🤖 APPLICATIONS
+# ==================================================
+
+# Claude Desktop (paquet communautaire, non officiel) depuis le dépôt DNF de aaddrick/claude-desktop-debian. Options : install | uninstall | status
+[group("apps")]
+manage-claude-desktop ACTION="":
+    #!/usr/bin/bash
+    set -eo pipefail
+    source /usr/lib/ujust/ujust.sh
+    if [[ $(id -u) -eq 0 ]]; then
+        echo "Ne lancez pas cette commande en root."
+        exit 1
+    fi
+
+    # Anthropic ne publie Claude Desktop pour Linux qu'en .deb (Debian/Ubuntu). Le projet
+    # communautaire aaddrick/claude-desktop-debian reconditionne ce .deb officiel en .rpm et
+    # le publie dans un dépôt DNF signé. Le paquet est superposé à l'image (rpm-ostree) :
+    # il se met ensuite à jour avec le système (ujust bazzora-update, mises à jour Bazzite).
+    PAQUET=claude-desktop-unofficial
+    DEPOT=/etc/yum.repos.d/claude-desktop-unofficial.repo
+    CLE=/etc/pki/rpm-gpg/RPM-GPG-KEY-claude-desktop-unofficial
+    URL=https://pkg.claude-desktop-debian.dev
+    # Cowork exécute ses tâches dans une VM QEMU/KVM, lancée directement (sans libvirt) :
+    # Bazzite fournit déjà le firmware OVMF (edk2-ovmf) ; QEMU et virtiofsd ne sont présents
+    # que dans Bazzite-DX, ils sont donc installés avec l'appli.
+    COWORK=(qemu-system-x86-core virtiofsd)
+
+    # Paquet demandé dans le déploiement par défaut (celui du prochain démarrage)
+    superpose() {
+        rpm-ostree status --json \
+            | jq -e --arg p "$1" '.deployments[0]["requested-packages"] // [] | index($p)' >/dev/null
+    }
+
+    verifier_kvm() {
+        echo "${bold}Prérequis de Cowork (VM QEMU/KVM)${normal}"
+        if grep -qw svm /proc/cpuinfo; then
+            echo "  ✅ virtualisation AMD-V (SVM) exposée par le processeur"
+        else
+            echo "  ❌ SVM absent : activez « SVM Mode » dans le BIOS/UEFI"
+        fi
+        if [[ -c /dev/kvm && -r /dev/kvm && -w /dev/kvm ]]; then
+            echo "  ✅ /dev/kvm accessible à $USER"
+        elif [[ -c /dev/kvm ]]; then
+            echo "  ❌ /dev/kvm présent mais pas accessible à $USER ($(stat -c '%a %G' /dev/kvm))"
+        else
+            echo "  ❌ /dev/kvm absent (module kvm_amd non chargé ?)"
+        fi
+        if [[ -c /dev/vhost-vsock ]] || modinfo vhost_vsock >/dev/null 2>&1; then
+            echo "  ✅ vhost-vsock disponible"
+        else
+            echo "  ❌ module vhost_vsock introuvable"
+        fi
+        if command -v qemu-system-x86_64 >/dev/null 2>&1; then
+            echo "  ✅ QEMU : $(command -v qemu-system-x86_64)"
+        elif superpose qemu-system-x86-core; then
+            echo "  ⏳ QEMU installé, actif au prochain redémarrage"
+        else
+            echo "  ⚠️  QEMU absent (relancer « ujust manage-claude-desktop install »)"
+        fi
+        if [[ -x /usr/libexec/virtiofsd ]]; then
+            echo "  ✅ virtiofsd : /usr/libexec/virtiofsd"
+        elif superpose virtiofsd; then
+            echo "  ⏳ virtiofsd installé, actif au prochain redémarrage"
+        else
+            echo "  ⚠️  virtiofsd absent (relancer « ujust manage-claude-desktop install »)"
+        fi
+    }
+
+    afficher_etat() {
+        if rpm -q "$PAQUET" >/dev/null 2>&1; then
+            echo "Claude Desktop : ${green}${bold}installé${normal} ($(rpm -q "$PAQUET"))"
+        elif superpose "$PAQUET"; then
+            echo "Claude Desktop : ${yellow}${bold}installé, actif au prochain redémarrage${normal}"
+        else
+            echo "Claude Desktop : non installé"
+        fi
+    }
+
+    installer() {
+        echo "${yellow}${bold}Paquet communautaire, non publié par Anthropic.${normal}"
+        echo "Mainteneur : https://github.com/aaddrick/claude-desktop-debian"
+        echo "Il sera superposé à l'image avec rpm-ostree. En cas d'échec des mises à jour : « rpm-ostree reset »."
+        echo ""
+        if [[ ! -f "$DEPOT" ]]; then
+            echo "🔑 Ajout de la clé de signature du dépôt..."
+            TMP=$(mktemp)
+            trap 'rm -f "$TMP"' EXIT
+            curl -fsSL "$URL/KEY.gpg" -o "$TMP"
+            echo "Empreinte de la clé (à comparer avec celle du projet si besoin) :"
+            gpg --show-keys --with-fingerprint "$TMP" 2>/dev/null | sed 's/^/    /' || true
+            sudo install -m 0644 "$TMP" "$CLE"
+            echo "📦 Ajout du dépôt $DEPOT..."
+            # Repris du fichier publié par le projet ($URL/rpm/claude-desktop-unofficial.repo),
+            # clé locale : rpm-ostree vérifie les signatures sans la retélécharger.
+            sudo tee "$DEPOT" >/dev/null <<EOF
+    [claude-desktop-unofficial]
+    name=Claude Desktop (unofficial packaging) for Fedora/RHEL
+    baseurl=$URL/rpm/\$basearch
+    enabled=1
+    gpgcheck=1
+    repo_gpgcheck=1
+    gpgkey=file://$CLE
+    metadata_expire=1h
+    EOF
+        else
+            echo "Dépôt déjà présent : $DEPOT"
+        fi
+
+        local paquets=()
+        superpose "$PAQUET" || paquets+=("$PAQUET")
+        command -v qemu-system-x86_64 >/dev/null 2>&1 || superpose qemu-system-x86-core || paquets+=(qemu-system-x86-core)
+        [[ -x /usr/libexec/virtiofsd ]] || superpose virtiofsd || paquets+=(virtiofsd)
+        if [[ ${#paquets[@]} -eq 0 ]]; then
+            echo "Rien à installer : tout est déjà superposé."
+        else
+            echo "Installation : ${paquets[*]}"
+            sudo rpm-ostree install -y "${paquets[@]}"
+            echo -e "\n🔁 ${bold}Redémarrez pour lancer Claude Desktop.${normal}"
+        fi
+        echo ""
+        verifier_kvm
+        echo ""
+        echo "Après le redémarrage : « claude-desktop-unofficial --doctor » vérifie l'appli et Cowork."
+    }
+
+    desinstaller() {
+        local paquets=()
+        superpose "$PAQUET" && paquets+=("$PAQUET")
+        # QEMU et virtiofsd ne sont superposés que par cette recette : retirés avec l'appli
+        for p in "${COWORK[@]}"; do
+            superpose "$p" && paquets+=("$p")
+        done
+        if [[ ${#paquets[@]} -gt 0 ]]; then
+            echo "Désinstallation : ${paquets[*]}"
+            sudo rpm-ostree uninstall -y "${paquets[@]}"
+            echo -e "\n🔁 ${bold}Redémarrez pour appliquer.${normal}"
+        else
+            echo "Claude Desktop n'est pas superposé à l'image."
+        fi
+        sudo rm -f "$DEPOT" "$CLE"
+        echo "Dépôt et clé retirés. Vos réglages restent dans ~/.config/Claude."
+    }
+
+    OPTION="{{ ACTION }}"
+    if [[ -z "$OPTION" ]]; then
+        echo "${bold}Claude Desktop (paquet communautaire)${normal}"
+        afficher_etat
+        echo ""
+        OPTION=$(ugum choose \
+            "Installer Claude Desktop" \
+            "Désinstaller" \
+            "Quitter sans rien modifier")
+    fi
+    case "$OPTION" in
+        "Installer Claude Desktop"|install) installer ;;
+        "Désinstaller"|uninstall) desinstaller ;;
+        status) afficher_etat; echo ""; verifier_kvm ;;
+        help)
+            echo "Utilisation : ujust manage-claude-desktop <option>"
+            echo "  install    ajoute le dépôt, installe Claude Desktop, QEMU et virtiofsd (Cowork)"
+            echo "  uninstall  retire l'appli, QEMU, virtiofsd, le dépôt et la clé"
+            echo "  status     état de l'installation et des prérequis KVM"
+            ;;
+        *) echo "Aucune modification apportée." ;;
+    esac
+
+# ==================================================
 # 🍺 HOMEBREW & BBREW
 # ==================================================
 
