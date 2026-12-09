@@ -19,7 +19,11 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/0xreaven/bazzora:latest
-  BIB_IMAGE: quay.io/centos-bootc/bootc-image-builder:latest
+  # Épinglé sur l'image du 24 nov. 2026 : depuis celle du 7 déc., le rpm de CentOS Stream 10
+  # (4.19.1.1-30.el10) refuse les paquets Fedora 45 (« error reading from file », signatures IMA).
+  # Régression suivie dans osbuild/image-builder#2879 et rpm-software-management/rpm#4413 :
+  # revenir à « latest » une fois corrigée.
+  BIB_IMAGE: quay.io/centos-bootc/bootc-image-builder@sha256:a829b782ecee4764edcac472d5672a76f20002143618fcfbd17dc1cc7319e642
   ISO_NAME: bazzora-latest.iso
 
 jobs:
@@ -70,12 +74,10 @@ jobs:
           # L'image se déclare « bazzite » (os-release) : bootc-image-builder ne connaît pas de dépôts
           # « bazzite-45 » pour l'environnement de l'installateur et s'arrête. On lui donne ceux de Fedora,
           # dont Bazzite dérive (les paquets de Bazzora eux-mêmes viennent de l'image, pas de ces dépôts).
-          # Dépôt « releases » seul, figé à la sortie de Fedora : depuis le 9 déc. 2026, un paquet du dépôt
-          # « updates » est illisible par le rpm de bootc-image-builder (« error reading from file sha256:… »).
-          # Seul l'environnement de l'installateur est concerné ; le système installé est l'image Bazzora.
           additional-args: >-
             --use-librepo=True
             --force-repo https://dl.fedoraproject.org/pub/fedora/linux/releases/${{ steps.fedora.outputs.version }}/Everything/x86_64/os/
+            --force-repo https://dl.fedoraproject.org/pub/fedora/linux/updates/${{ steps.fedora.outputs.version }}/Everything/x86_64/
 
       - name: Somme de contrôle
         id: iso
