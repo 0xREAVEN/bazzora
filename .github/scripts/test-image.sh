@@ -61,7 +61,7 @@ if dans_image ujust --summary >/tmp/ujust.txt 2>&1; then
     ok "le justfile ujust complet se charge (aucune recette en double)"
     for recette in bazzora-update bazzora-doctor restore-skel setup-gsconnect manage-vscode \
                    toggle-amdgpu-overdrive global-fsr4 check-anticheat toggle-proton-hdr \
-                   toggle-flatpak-setup clean-bazzora setup-brew; do
+                   toggle-flatpak-setup clean-bazzora setup-brew manage-claude-desktop; do
         if tr ' ' '\n' </tmp/ujust.txt | grep -qx "$recette"; then
             ok "recette ujust présente : $recette"
         else
