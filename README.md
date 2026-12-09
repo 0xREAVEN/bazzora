@@ -104,6 +104,7 @@ ujust clean-bazzora             # Nettoie Flatpaks inutilisés, cache Homebrew e
 ujust restore-skel              # Copie les configurations de /etc/skel dans $HOME
 ujust setup-gsconnect           # Ouvre ou ferme les ports du pare-feu pour GSConnect
 ujust manage-vscode install     # Installe ou retire VS Code via Homebrew
+ujust manage-claude-desktop     # Claude Desktop (paquet communautaire non officiel, dépôt DNF), avec QEMU/virtiofsd pour Cowork
 ```
 
 ---
