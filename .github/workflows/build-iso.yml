@@ -70,10 +70,12 @@ jobs:
           # L'image se déclare « bazzite » (os-release) : bootc-image-builder ne connaît pas de dépôts
           # « bazzite-45 » pour l'environnement de l'installateur et s'arrête. On lui donne ceux de Fedora,
           # dont Bazzite dérive (les paquets de Bazzora eux-mêmes viennent de l'image, pas de ces dépôts).
+          # Dépôt « releases » seul, figé à la sortie de Fedora : depuis le 9 déc. 2026, un paquet du dépôt
+          # « updates » est illisible par le rpm de bootc-image-builder (« error reading from file sha256:… »).
+          # Seul l'environnement de l'installateur est concerné ; le système installé est l'image Bazzora.
           additional-args: >-
             --use-librepo=True
             --force-repo https://dl.fedoraproject.org/pub/fedora/linux/releases/${{ steps.fedora.outputs.version }}/Everything/x86_64/os/
-            --force-repo https://dl.fedoraproject.org/pub/fedora/linux/updates/${{ steps.fedora.outputs.version }}/Everything/x86_64/
 
       - name: Somme de contrôle
         id: iso
