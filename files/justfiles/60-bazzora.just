@@ -318,7 +318,7 @@ toggle-amdgpu-overdrive:
 # 🤖 APPLICATIONS
 # ==================================================
 
-# Claude Desktop (paquet communautaire, non officiel) depuis le dépôt DNF de aaddrick/claude-desktop-debian. Options : install | cowork | uninstall | status
+# Claude Desktop (paquet communautaire, non officiel) depuis le dépôt DNF de aaddrick/claude-desktop-debian. Options : install | uninstall | status
 [group("apps")]
 manage-claude-desktop ACTION="":
     #!/usr/bin/bash
@@ -337,8 +337,9 @@ manage-claude-desktop ACTION="":
     DEPOT=/etc/yum.repos.d/claude-desktop-unofficial.repo
     CLE=/etc/pki/rpm-gpg/RPM-GPG-KEY-claude-desktop-unofficial
     URL=https://pkg.claude-desktop-debian.dev
-    # Cowork exécute ses tâches dans une VM QEMU/KVM. Bazzite fournit déjà le firmware
-    # OVMF (edk2-ovmf) ; QEMU et virtiofsd ne sont présents que dans Bazzite-DX.
+    # Cowork exécute ses tâches dans une VM QEMU/KVM, lancée directement (sans libvirt) :
+    # Bazzite fournit déjà le firmware OVMF (edk2-ovmf) ; QEMU et virtiofsd ne sont présents
+    # que dans Bazzite-DX, ils sont donc installés avec l'appli.
     COWORK=(qemu-system-x86-core virtiofsd)
 
     # Paquet demandé dans le déploiement par défaut (celui du prochain démarrage)
@@ -371,14 +372,14 @@ manage-claude-desktop ACTION="":
         elif superpose qemu-system-x86-core; then
             echo "  ⏳ QEMU installé, actif au prochain redémarrage"
         else
-            echo "  ⚠️  QEMU absent (option « cowork » pour l'ajouter)"
+            echo "  ⚠️  QEMU absent (relancer « ujust manage-claude-desktop install »)"
         fi
         if [[ -x /usr/libexec/virtiofsd ]]; then
             echo "  ✅ virtiofsd : /usr/libexec/virtiofsd"
         elif superpose virtiofsd; then
             echo "  ⏳ virtiofsd installé, actif au prochain redémarrage"
         else
-            echo "  ⚠️  virtiofsd absent (option « cowork » pour l'ajouter)"
+            echo "  ⚠️  virtiofsd absent (relancer « ujust manage-claude-desktop install »)"
         fi
     }
 
@@ -393,7 +394,6 @@ manage-claude-desktop ACTION="":
     }
 
     installer() {
-        local avec_cowork=$1
         echo "${yellow}${bold}Paquet communautaire, non publié par Anthropic.${normal}"
         echo "Mainteneur : https://github.com/aaddrick/claude-desktop-debian"
         echo "Il sera superposé à l'image avec rpm-ostree. En cas d'échec des mises à jour : « rpm-ostree reset »."
@@ -425,10 +425,8 @@ manage-claude-desktop ACTION="":
 
         local paquets=()
         superpose "$PAQUET" || paquets+=("$PAQUET")
-        if [[ "$avec_cowork" == 1 ]]; then
-            command -v qemu-system-x86_64 >/dev/null 2>&1 || superpose qemu-system-x86-core || paquets+=(qemu-system-x86-core)
-            [[ -x /usr/libexec/virtiofsd ]] || superpose virtiofsd || paquets+=(virtiofsd)
-        fi
+        command -v qemu-system-x86_64 >/dev/null 2>&1 || superpose qemu-system-x86-core || paquets+=(qemu-system-x86-core)
+        [[ -x /usr/libexec/virtiofsd ]] || superpose virtiofsd || paquets+=(virtiofsd)
         if [[ ${#paquets[@]} -eq 0 ]]; then
             echo "Rien à installer : tout est déjà superposé."
         else
@@ -445,11 +443,9 @@ manage-claude-desktop ACTION="":
     desinstaller() {
         local paquets=()
         superpose "$PAQUET" && paquets+=("$PAQUET")
+        # QEMU et virtiofsd ne sont superposés que par cette recette : retirés avec l'appli
         for p in "${COWORK[@]}"; do
-            if superpose "$p"; then
-                read -r -p "Retirer aussi $p (ajouté pour Cowork) ? [o/N] " rep
-                [[ "${rep,,}" == o* ]] && paquets+=("$p")
-            fi
+            superpose "$p" && paquets+=("$p")
         done
         if [[ ${#paquets[@]} -gt 0 ]]; then
             echo "Désinstallation : ${paquets[*]}"
@@ -469,20 +465,17 @@ manage-claude-desktop ACTION="":
         echo ""
         OPTION=$(ugum choose \
             "Installer Claude Desktop" \
-            "Installer Claude Desktop + Cowork (QEMU, virtiofsd)" \
             "Désinstaller" \
             "Quitter sans rien modifier")
     fi
     case "$OPTION" in
-        "Installer Claude Desktop"|install) installer 0 ;;
-        "Installer Claude Desktop + Cowork (QEMU, virtiofsd)"|cowork) installer 1 ;;
+        "Installer Claude Desktop"|install) installer ;;
         "Désinstaller"|uninstall) desinstaller ;;
         status) afficher_etat; echo ""; verifier_kvm ;;
         help)
             echo "Utilisation : ujust manage-claude-desktop <option>"
-            echo "  install    ajoute le dépôt et installe Claude Desktop"
-            echo "  cowork     idem, plus QEMU et virtiofsd pour Cowork"
-            echo "  uninstall  retire l'appli, le dépôt et la clé"
+            echo "  install    ajoute le dépôt, installe Claude Desktop, QEMU et virtiofsd (Cowork)"
+            echo "  uninstall  retire l'appli, QEMU, virtiofsd, le dépôt et la clé"
             echo "  status     état de l'installation et des prérequis KVM"
             ;;
         *) echo "Aucune modification apportée." ;;
