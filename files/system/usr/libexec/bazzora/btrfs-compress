@@ -1,0 +1,43 @@
+#!/usr/bin/bash
+# =============================================================================
+# Bazzora — active la compression zstd sur le btrfs système
+#
+# L'installeur écrit « compress=zstd:1 » pour /var et /home dans /etc/fstab, mais
+# btrfs applique les options au système de fichiers entier, au premier montage :
+# celui de la racine par l'initramfs (rootflags=subvol=root), sans compression.
+# Les options de /etc/fstab sont donc ignorées.
+#
+# Un argument noyau « rootflags=…,compress » est risqué : un second rootflags
+# peut remplacer subvol=root et empêcher le démarrage. On remonte plutôt /var
+# (lecture-écriture, même btrfs) avec la compression : en cas d'échec, le
+# système démarre normalement, sans compression.
+#
+# Seuls les fichiers écrits ensuite sont compressés ; rien n'est réécrit.
+# =============================================================================
+set -euo pipefail
+
+CIBLE="${1:-/var}"
+NIVEAU=zstd:1
+
+read -r TYPE OPTIONS < <(findmnt -no FSTYPE,OPTIONS --target "$CIBLE")
+if [ "$TYPE" != btrfs ]; then
+    echo "bazzora-btrfs-compress : $CIBLE n'est pas en btrfs ($TYPE), rien à faire"
+    exit 0
+fi
+if [[ ",$OPTIONS," == *,compress=* || ",$OPTIONS," == *,compress-force=* ]]; then
+    echo "bazzora-btrfs-compress : compression déjà active ($OPTIONS)"
+    exit 0
+fi
+if [[ ",$OPTIONS," != *,rw,* ]]; then
+    echo "bazzora-btrfs-compress : $CIBLE n'est pas en lecture-écriture, abandon"
+    exit 0
+fi
+
+mount -o "remount,compress=$NIVEAU" "$CIBLE"
+OPTIONS=$(findmnt -no OPTIONS --target "$CIBLE")
+if [[ ",$OPTIONS," == *,compress=* ]]; then
+    echo "bazzora-btrfs-compress : compression active ($NIVEAU)"
+else
+    echo "bazzora-btrfs-compress : échec, options actuelles : $OPTIONS" >&2
+    exit 1
+fi

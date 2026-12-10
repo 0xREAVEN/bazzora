@@ -58,6 +58,17 @@ tr -d '\r' < "$JOURNAL" | grep -aoE "Failed to start .*" | sort -u | while IFS= 
     echo "::warning::Démarrage VM : ${ligne}"
 done
 
+# Compression btrfs : le service écrit son résultat sur la console
+if [ "$RESULTAT" = ok ]; then
+    COMP=$(tr -d '\r' < "$JOURNAL" | grep -ao "bazzora-btrfs-compress : .*" | tail -n 1)
+    case "$COMP" in
+        *"compression active"*|*"déjà active"*) echo "✅ ${COMP}" ;;
+        *"échec"*) echo "::error::${COMP}"; RESULTAT=compression ;;
+        "") echo "::warning::Aucune trace de bazzora-btrfs-compress sur la console série" ;;
+        *) echo "::warning::${COMP}" ;;
+    esac
+fi
+
 case "$RESULTAT" in
     ok)
         echo "✅ Invite de connexion atteinte en ${DUREE} s (${REDEMARRAGES} redémarrage(s) en route)"
@@ -73,6 +84,9 @@ case "$RESULTAT" in
         ;;
     delai)
         echo "::error::Pas d'invite de connexion après ${DELAI} s"
+        ;;
+    compression)
+        echo "::error::La compression btrfs n'a pas pu être activée"
         ;;
 esac
 

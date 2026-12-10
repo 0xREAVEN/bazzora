@@ -164,6 +164,8 @@ modules:
     system:
       enabled:
         - lactd.service
+        # Compression zstd du btrfs système (les options de /etc/fstab sont ignorées, voir le script)
+        - bazzora-btrfs-compress.service
       # Masqués même si les paquets sont absents : empêche toute réactivation (ujust, container, layering)
       masked:
         - cockpit.socket

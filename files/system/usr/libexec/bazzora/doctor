@@ -188,6 +188,16 @@ else
     warn "Indexeur de fichiers : préfixes Wine non exclus (« gsettings reset org.freedesktop.Tracker3.Miner.Files ignored-directories-with-content »)"
 fi
 
+# Compression btrfs : activée par bazzora-btrfs-compress.service (fstab ignoré par btrfs)
+read -r FS_TYPE FS_OPTS < <(findmnt -no FSTYPE,OPTIONS --target /var 2>/dev/null || echo "- -")
+if [ "$FS_TYPE" != btrfs ]; then
+    ok "Compression btrfs : sans objet (/var en ${FS_TYPE})"
+elif [[ ",$FS_OPTS," == *,compress* ]]; then
+    ok "Compression btrfs active sur /var ($(grep -o 'compress[^,]*' <<<"$FS_OPTS" | head -n 1))"
+else
+    warn "Compression btrfs inactive sur /var (« systemctl status bazzora-btrfs-compress »)"
+fi
+
 # / est en lecture seule (composefs) et affiche toujours 0 : l'espace utile est celui de /var
 LIBRE=$(df -P /var 2>/dev/null | awk 'NR==2 {print int($4/1048576)}')
 if [ -n "$LIBRE" ] && [ "$LIBRE" -lt 20 ]; then

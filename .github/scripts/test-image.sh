@@ -148,6 +148,14 @@ fin
 section "4. Services systemd"
 etat() { dans_image systemctl is-enabled "$1" 2>/dev/null || true; }
 [ "$(etat lactd.service)" = "enabled" ] && ok "lactd.service activé" || ko "lactd.service non activé ($(etat lactd.service))"
+[ "$(etat bazzora-btrfs-compress.service)" = "enabled" ] && ok "bazzora-btrfs-compress.service activé" \
+    || ko "bazzora-btrfs-compress.service non activé ($(etat bazzora-btrfs-compress.service))"
+if dans_image systemd-analyze verify /usr/lib/systemd/system/bazzora-btrfs-compress.service >/tmp/verify.log 2>&1; then
+    ok "bazzora-btrfs-compress.service valide (systemd-analyze verify)"
+else
+    ko "bazzora-btrfs-compress.service invalide"
+    sed 's/^/    /' /tmp/verify.log | tail -20
+fi
 for unite in cockpit.socket cockpit.service; do
     [ "$(etat "$unite")" = "masked" ] && ok "$unite masqué" || ko "$unite non masqué ($(etat "$unite"))"
 done
@@ -167,6 +175,8 @@ for fichier in \
     /usr/share/icons/default/index.theme \
     /usr/libexec/bazzora/pin-deployment \
     /usr/libexec/bazzora/doctor \
+    /usr/libexec/bazzora/btrfs-compress \
+    /usr/lib/systemd/system/bazzora-btrfs-compress.service \
     /usr/share/bazzora/ujust-masked.list \
     /usr/lib/tuned/profiles/throughput-performance-bazzora/tuned.conf \
     /usr/share/ublue-os/motd/tips/20-bazzora.md \
@@ -191,7 +201,7 @@ else
     ko "ppd.conf : le mode performance n'utilise pas le profil tuned Bazzora"
 fi
 
-for script in pin-deployment doctor; do
+for script in pin-deployment doctor btrfs-compress; do
     if dans_image test -x "/usr/libexec/bazzora/$script"; then
         ok "$script exécutable"
     else
@@ -224,7 +234,8 @@ fin
 section "6. Syntaxe des scripts et configurations"
 if dans_image bash -n /etc/profile.d/bazzora-firstrun.sh /etc/profile.d/bazzora-starship.sh \
     && dans_image bash -n /usr/libexec/bazzora/pin-deployment \
-    && dans_image bash -n /usr/libexec/bazzora/doctor; then
+    && dans_image bash -n /usr/libexec/bazzora/doctor \
+    && dans_image bash -n /usr/libexec/bazzora/btrfs-compress; then
     ok "scripts shell valides"
 else
     ko "erreur de syntaxe dans un script shell"
