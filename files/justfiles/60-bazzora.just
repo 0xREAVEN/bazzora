@@ -481,6 +481,144 @@ manage-claude-desktop ACTION="":
         *) echo "Aucune modification apportée." ;;
     esac
 
+# Ollama (Homebrew, moteur Vulkan sur la carte graphique) avec l'interface Alpaca (Flatpak). Options : install | uninstall | status
+[group("apps")]
+manage-ollama ACTION="":
+    #!/usr/bin/bash
+    set -eo pipefail
+    source /usr/lib/ujust/ujust.sh
+    if [[ $(id -u) -eq 0 ]]; then
+        echo "Ne lancez pas cette commande en root."
+        exit 1
+    fi
+
+    # Il n'existe pas de Flatpak officiel d'Ollama, et les extensions Ollama/AMD d'Alpaca sont
+    # abandonnées sur Flathub (janvier 2026). La formule Homebrew « ollama » est compilée pour
+    # le processeur seul sous Linux : c'est le cask « ollama-binary » (binaire officiel) qui
+    # embarque le moteur Vulkan, utilisé avec le pilote RADV de l'image. Le cask ne fournit
+    # pas de service : un service utilisateur systemd lance Ollama avec la session.
+    # Alpaca (Flatpak) n'embarque aucun moteur : il sert d'interface, branchée sur ce service.
+    CASK=ollama-binary
+    ALPACA=com.jeffser.Alpaca
+    UNITE="$HOME/.config/systemd/user/ollama.service"
+    ADRESSE=127.0.0.1:11434
+
+    BREW=""
+    if command -v brew >/dev/null 2>&1; then BREW=$(command -v brew)
+    elif [[ -x /home/linuxbrew/.linuxbrew/bin/brew ]]; then BREW=/home/linuxbrew/.linuxbrew/bin/brew; fi
+    OLLAMA=/home/linuxbrew/.linuxbrew/bin/ollama
+
+    cask_installe() { [[ -n "$BREW" ]] && "$BREW" list --cask "$CASK" >/dev/null 2>&1; }
+    alpaca_installe() { flatpak info "$ALPACA" >/dev/null 2>&1; }
+
+    afficher_etat() {
+        if cask_installe; then
+            echo -e "Ollama  : ${green}${bold}installé${normal} ($("$OLLAMA" --version 2>/dev/null | tail -n 1))"
+        else
+            echo -e "Ollama  : ${yellow}${bold}non installé${normal}"
+        fi
+        if systemctl --user is-active --quiet ollama.service 2>/dev/null; then
+            echo -e "Service : ${green}${bold}actif${normal} (http://$ADRESSE)"
+            # Ligne du journal qui nomme la carte retenue pour le calcul
+            CARTE=$(journalctl --user -u ollama.service -b --no-pager -o cat 2>/dev/null \
+                | grep 'msg="inference compute"' | tail -n 1 \
+                | sed -n 's/.*library=\([^ ]*\).*description="\([^"]*\)".*/\2 (\1)/p')
+            echo "Calcul  : ${CARTE:-processeur seul, ou carte non détectée (journalctl --user -u ollama)}"
+        else
+            echo -e "Service : ${yellow}${bold}arrêté${normal}"
+        fi
+        if alpaca_installe; then
+            echo -e "Alpaca  : ${green}${bold}installé${normal}"
+        else
+            echo -e "Alpaca  : ${yellow}${bold}non installé${normal}"
+        fi
+    }
+
+    installer() {
+        if [[ -z "$BREW" ]]; then
+            echo "Homebrew est introuvable : impossible d'installer Ollama."
+            exit 1
+        fi
+        echo "📦 Installation d'Ollama (cask Homebrew $CASK)..."
+        cask_installe || "$BREW" install --cask "$CASK"
+
+        echo "⚙️  Service utilisateur ollama.service..."
+        mkdir -p "$(dirname "$UNITE")"
+        {
+            echo "[Unit]"
+            echo "Description=Ollama (Homebrew ollama-binary, moteur Vulkan)"
+            echo "After=network.target"
+            echo ""
+            echo "[Service]"
+            echo "ExecStart=$OLLAMA serve"
+            echo "# N'écoute qu'en local. La puce graphique intégrée est écartée par Ollama lui-même."
+            echo "Environment=OLLAMA_HOST=$ADRESSE"
+            echo "Restart=on-failure"
+            echo "RestartSec=3"
+            echo ""
+            echo "[Install]"
+            echo "WantedBy=default.target"
+        } > "$UNITE"
+        systemctl --user daemon-reload
+        systemctl --user enable ollama.service
+        systemctl --user restart ollama.service
+
+        echo "🦙 Installation d'Alpaca (Flatpak)..."
+        alpaca_installe || flatpak install -y --noninteractive --system flathub "$ALPACA"
+
+        sleep 2
+        echo ""
+        afficher_etat
+        echo ""
+        echo -e "🎉 ${green}${bold}Terminé.${normal} En terminal : « ollama run <modèle> »."
+        echo "Dans Alpaca : Gérer les instances > Ajouter > Ollama (External), adresse http://$ADRESSE."
+        echo "Mise à jour : « ujust bazzora-update » (Homebrew et Flatpak), puis « systemctl --user restart ollama »."
+    }
+
+    desinstaller() {
+        if [[ -f "$UNITE" ]]; then
+            systemctl --user disable --now ollama.service 2>/dev/null || true
+            rm -f "$UNITE"
+            systemctl --user daemon-reload
+            echo "Service ollama.service retiré."
+        fi
+        if cask_installe; then
+            "$BREW" uninstall --cask "$CASK"
+        else
+            echo "Ollama (cask $CASK) n'est pas installé."
+        fi
+        if alpaca_installe; then
+            flatpak uninstall -y --noninteractive "$ALPACA"
+        else
+            echo "Alpaca n'est pas installé."
+        fi
+        echo "Les modèles restent dans ~/.ollama et les conversations Alpaca dans ~/.var/app/$ALPACA :"
+        echo "supprimez ces dossiers à la main pour récupérer la place."
+    }
+
+    OPTION="{{ ACTION }}"
+    if [[ -z "$OPTION" ]]; then
+        echo "${bold}Ollama et Alpaca (IA locale sur la carte graphique)${normal}"
+        afficher_etat
+        echo ""
+        OPTION=$(ugum choose \
+            "Installer Ollama et Alpaca" \
+            "Désinstaller" \
+            "Quitter sans rien modifier")
+    fi
+    case "$OPTION" in
+        "Installer Ollama et Alpaca"|install) installer ;;
+        "Désinstaller"|uninstall) desinstaller ;;
+        status) afficher_etat ;;
+        help)
+            echo "Utilisation : ujust manage-ollama <option>"
+            echo "  install    installe Ollama (Homebrew), son service utilisateur et Alpaca (Flatpak)"
+            echo "  uninstall  retire le service, Ollama et Alpaca (modèles et conversations conservés)"
+            echo "  status     état de l'installation et carte utilisée pour le calcul"
+            ;;
+        *) echo "Aucune modification apportée." ;;
+    esac
+
 # ==================================================
 # 🍺 HOMEBREW & BBREW
 # ==================================================

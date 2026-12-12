@@ -107,6 +107,7 @@ ujust setup-gsconnect           # Ouvre ou ferme les ports du pare-feu pour GSCo
 ujust setup-brew                # Installe bbrew (interface Homebrew)
 ujust manage-vscode install     # Installe ou retire VS Code via Homebrew
 ujust manage-claude-desktop     # Claude Desktop (paquet communautaire non officiel, dépôt DNF), avec QEMU/virtiofsd pour Cowork
+ujust manage-ollama             # Ollama (Homebrew, Vulkan sur la carte graphique) et son interface Alpaca (Flatpak)
 ```
 
 ---
