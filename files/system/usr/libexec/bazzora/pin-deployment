@@ -2,7 +2,8 @@
 # =============================================================================
 # Bazzora — épinglage du déploiement en cours d'exécution
 #
-# Appelé par « ujust bazzora-update » avant chaque mise à jour système.
+# Lancé avant chaque mise à jour système par uupd (ExecStartPre de uupd.service et
+# uupd-manual.service : mise à jour automatique de la nuit et « ujust update »).
 # Le déploiement démarré est forcément fonctionnel (on est en train de l'utiliser) :
 # on l'épingle pour qu'il reste toujours disponible au menu de démarrage, même
 # après plusieurs mises à jour ratées d'affilée.

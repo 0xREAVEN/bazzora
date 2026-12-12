@@ -31,7 +31,7 @@ esac
 if jq -e '.deployments[]? | select(.pinned)' <<<"$STATUS_JSON" >/dev/null; then
     ok "Déploiement de secours épinglé"
 else
-    warn "Aucun déploiement épinglé (il le sera à la prochaine « ujust bazzora-update »)"
+    warn "Aucun déploiement épinglé (il le sera à la prochaine mise à jour)"
 fi
 
 if jq -e '.deployments[0].booted == false' <<<"$STATUS_JSON" >/dev/null 2>&1; then
