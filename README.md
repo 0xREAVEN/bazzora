@@ -93,7 +93,7 @@ de la liste mais restent appelables par leur nom : voir [ujust-masked.list](file
 ## Commandes `ujust`
 
 ```bash
-ujust bazzora-update            # Mise à jour système, Flatpaks, Homebrew, Distrobox (épingle d'abord le déploiement actuel)
+ujust update                    # (Bazzite) Mise à jour système, Flatpaks, Homebrew ; automatique chaque nuit (uupd)
 ujust bazzora-doctor            # Diagnostic en lecture seule : image, GPU, réglages, services
 ujust toggle-amdgpu-overdrive   # Ajoute le bit overdrive (0x4000) au masque amdgpu, comme Bazzite, pour LACT
 ujust toggle-proton-hdr         # Proton Wayland + HDR pour tous les jeux, ou état HDR de chaque écran (Proton récent requis)
@@ -104,7 +104,6 @@ ujust toggle-flatpak-setup      # Active ou coupe l'installation automatique des
 ujust clean-bazzora             # Nettoie Flatpaks inutilisés, cache Homebrew et métadonnées rpm-ostree
 ujust restore-skel              # Copie les configurations de /etc/skel dans $HOME
 ujust setup-gsconnect           # Ouvre ou ferme les ports du pare-feu pour GSConnect
-ujust setup-brew                # Installe bbrew (interface Homebrew)
 ujust manage-vscode install     # Installe ou retire VS Code via Homebrew
 ujust manage-claude-desktop     # Claude Desktop (paquet communautaire non officiel, dépôt DNF), avec QEMU/virtiofsd pour Cowork
 ujust manage-ollama             # Ollama (Homebrew, Vulkan sur la carte graphique) et son interface Alpaca (Flatpak)
@@ -128,6 +127,10 @@ ujust manage-ollama             # Ollama (Homebrew, Vulkan sur la carte graphiqu
    Sous Windows : `cmd /c copy /b bazzora-latest.iso.part* bazzora-latest.iso`, puis comparer `Get-FileHash bazzora-latest.iso -Algorithm SHA256`
    au fichier `-CHECKSUM` (la vérification de la signature demande `cosign`).
 3. Copier l'ISO sur une clé [Ventoy](https://www.ventoy.net/) ou la flasher avec [BalenaEtcher](https://etcher.balena.io/), puis démarrer dessus.
+   L'installateur (Anaconda, construit par [bootc-image-builder](disk_config/iso.toml)) ne demande que le disque ;
+   compte, langue et fuseau horaire se règlent au premier démarrage.
+4. **Secure Boot activé** : au premier redémarrage, l'écran bleu MOK Manager demande d'enrôler la clé Universal Blue :
+   **Enroll MOK**, **Continue**, mot de passe `universalblue` (clavier QWERTY). À défaut : `ujust enroll-secure-boot-key`.
 
 ### Rebase depuis Bazzite ou Silverblue
 ```bash
@@ -148,7 +151,8 @@ systemctl reboot
 * **Mises à jour découpées** : l'image est reconstruite en couches stables (`build-chunked-oci`), si bien qu'une mise à jour
   ne télécharge que les couches modifiées.
 * **Retour arrière** : `rpm-ostree rollback && systemctl reboot`, ou choisir le déploiement précédent dans le menu de démarrage.
-* **Version de secours épinglée** : avant chaque mise à jour, `ujust bazzora-update` épingle le déploiement en cours.
+* **Version de secours épinglée** : avant chaque mise à jour par uupd (celle de la nuit comme `ujust update`), le déploiement
+  en cours est épinglé ([10-bazzora-pin.conf](files/system/usr/lib/systemd/system/uupd.service.d/10-bazzora-pin.conf)).
   Une seule épingle Bazzora existe à la fois ; les épingles manuelles (`ostree admin pin`) ne sont jamais touchées.
 * **Publication testée** : chaque build est publié sous le tag `candidate`, puis vérifié en deux temps :
   - tests de fumée dans un conteneur : conformité `bootc`, chargement de `ujust`, paquets retirés et conservés, services

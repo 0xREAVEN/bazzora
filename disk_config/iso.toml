@@ -1,0 +1,44 @@
+# Installateur Anaconda de Bazzora, produit par bootc-image-builder (.github/workflows/build-iso.yml).
+# Même principe que le modèle officiel d'Universal Blue (ublue-os/image-template, disk_config/iso-gnome.toml).
+#
+# L'ISO contient l'image ghcr.io/0xreaven/bazzora:latest. Anaconda ne demande que le disque :
+# le compte, la langue et le fuseau horaire sont réglés au premier démarrage par l'assistant GNOME
+# (gnome-initial-setup, ajouté par la recette).
+
+[customizations.installer.kickstart]
+contents = """
+%post --log=/root/bazzora-install-origine.log
+# Les mises à jour suivent le registre (et non la copie de l'ISO), signature Cosign exigée.
+# Repli sans vérification si la politique de signature est refusée : « ujust bazzora-doctor »
+# le signale et donne la commande de rebase signé.
+IMAGE=ghcr.io/0xreaven/bazzora:latest
+bootc switch --mutate-in-place --enforce-container-sigpolicy --transport registry "$IMAGE" \
+    || bootc switch --mutate-in-place --transport registry "$IMAGE"
+%end
+
+%post --log=/root/bazzora-secureboot.log
+# Secure Boot : prépare l'enrôlement de la clé Universal Blue qui signe le noyau et les modules de
+# Bazzite, comme l'installateur de Bazzite. Au redémarrage, l'écran bleu MOK Manager s'affiche :
+# « Enroll MOK », puis le mot de passe universalblue (clavier QWERTY).
+# Sans effet en mode BIOS ; un échec n'empêche pas l'installation (« ujust enroll-secure-boot-key » ensuite).
+CLE=/etc/pki/akmods/certs/akmods-ublue.der
+if [ -d /sys/firmware/efi ] && [ -f "$CLE" ]; then
+    mokutil --timeout -1 || :
+    printf 'universalblue\\nuniversalblue\\n' | mokutil --import "$CLE" || :
+fi
+%end
+"""
+
+[customizations.installer.modules]
+enable = [
+  "org.fedoraproject.Anaconda.Modules.Storage",
+  "org.fedoraproject.Anaconda.Modules.Runtime"
+]
+disable = [
+  "org.fedoraproject.Anaconda.Modules.Network",
+  "org.fedoraproject.Anaconda.Modules.Security",
+  "org.fedoraproject.Anaconda.Modules.Services",
+  "org.fedoraproject.Anaconda.Modules.Users",
+  "org.fedoraproject.Anaconda.Modules.Subscription",
+  "org.fedoraproject.Anaconda.Modules.Timezone"
+]

@@ -59,9 +59,9 @@ fin
 section "2. Commandes ujust"
 if dans_image ujust --summary >/tmp/ujust.txt 2>&1; then
     ok "le justfile ujust complet se charge (aucune recette en double)"
-    for recette in bazzora-update bazzora-doctor restore-skel setup-gsconnect manage-vscode \
+    for recette in update bazzora-doctor restore-skel setup-gsconnect manage-vscode \
                    toggle-amdgpu-overdrive global-fsr4 check-anticheat toggle-proton-hdr \
-                   toggle-flatpak-setup clean-bazzora setup-brew manage-claude-desktop; do
+                   toggle-flatpak-setup clean-bazzora manage-claude-desktop; do
         if tr ' ' '\n' </tmp/ujust.txt | grep -qx "$recette"; then
             ok "recette ujust présente : $recette"
         else
@@ -159,6 +159,18 @@ fi
 for unite in cockpit.socket cockpit.service; do
     [ "$(etat "$unite")" = "masked" ] && ok "$unite masqué" || ko "$unite non masqué ($(etat "$unite"))"
 done
+# Mises à jour par uupd (Bazzite) : le déploiement en cours est épinglé avant chaque passage.
+# Un service renommé en amont rendrait le complément inopérant : le test échoue alors.
+[ "$(etat uupd.timer)" = "enabled" ] && ok "uupd.timer activé (mises à jour automatiques)" || ko "uupd.timer non activé ($(etat uupd.timer))"
+for unite in uupd.service uupd-manual.service; do
+    if dans_image test -f "/usr/lib/systemd/system/$unite" \
+        && dans_image grep -qx 'ExecStartPre=-/usr/libexec/bazzora/pin-deployment' \
+            "/usr/lib/systemd/system/$unite.d/10-bazzora-pin.conf"; then
+        ok "$unite : épinglage avant mise à jour"
+    else
+        ko "$unite : épinglage absent (service introuvable ou complément non chargé)"
+    fi
+done
 fin
 
 # -----------------------------------------------------------------------------
@@ -208,6 +220,27 @@ for script in pin-deployment doctor btrfs-compress; do
         ko "$script non exécutable"
     fi
 done
+
+# Bold Brew : lanceur de Bazzite (installe bbrew au premier lancement), plus remplacé par Bazzora
+if dans_image grep -q "bbrew-helper" /usr/share/applications/bbrew.desktop; then
+    ok "lanceur Bold Brew de Bazzite"
+else
+    ko "lanceur Bold Brew absent ou remplacé (bbrew-helper attendu)"
+fi
+
+# Signature : la politique de conteneurs connaît la clé Bazzora (installation par l'ISO en « ostree-image-signed »)
+if dans_image grep -q "ghcr.io/0xreaven/bazzora" /etc/containers/policy.json; then
+    ok "policy.json : signature Bazzora exigée"
+else
+    ko "policy.json : aucune règle pour ghcr.io/0xreaven/bazzora"
+fi
+
+# Secure Boot : l'installateur (disk_config/iso.toml) enrôle cette clé avec mokutil
+if dans_image test -s /etc/pki/akmods/certs/akmods-ublue.der && dans_image test -x /usr/bin/mokutil; then
+    ok "clé Secure Boot Universal Blue et mokutil présents (enrôlement à l'installation)"
+else
+    ko "clé /etc/pki/akmods/certs/akmods-ublue.der ou mokutil absent : l'ISO ne peut plus préparer Secure Boot"
+fi
 
 # Identité : bannière et image-info.json décrivent Bazzora
 NOM_IMAGE=$(dans_image jq -r '."image-name"' /usr/share/ublue-os/image-info.json 2>/dev/null || true)

@@ -2,69 +2,8 @@
 # 🚀 SYSTEM & UPDATES
 # ==================================================
 
-# Nommée bazzora-update pour ne pas entrer en conflit avec « ujust update » de Bazzite.
-# (ujust affiche la dernière ligne de commentaire comme description)
-# Mise à jour unifiée en parallèle (système, Flatpaks, Homebrew, Distrobox) avec version de secours épinglée
-[group("system")]
-bazzora-update:
-    #!/usr/bin/bash
-    set -uo pipefail
-    LOGDIR=$(mktemp -d -t bazzora-update.XXXXXX)
-    echo -e "\033[1m🔄 Mise à jour unifiée Bazzora\033[0m"
-    echo "Journaux détaillés : $LOGDIR"
-    sudo -v || { echo "Authentification refusée."; exit 1; }
-    # Maintient le ticket sudo valide pendant les tâches longues
-    ( while true; do sudo -n true; sleep 50; done ) 2>/dev/null &
-    KEEPALIVE=$!
-    trap 'kill "$KEEPALIVE" 2>/dev/null' EXIT
-
-    BREW=""
-    if command -v brew >/dev/null 2>&1; then BREW=$(command -v brew)
-    elif [ -x /home/linuxbrew/.linuxbrew/bin/brew ]; then BREW=/home/linuxbrew/.linuxbrew/bin/brew; fi
-
-    declare -A PIDS
-    lancer() {
-        local nom=$1; shift
-        ( "$@" ) >"$LOGDIR/$nom.log" 2>&1 &
-        PIDS[$nom]=$!
-        echo "  ▶ $nom"
-    }
-
-    # Version de secours : épingle le déploiement actuel (il fonctionne, on l'utilise) avant toute mise à jour
-    if [ -x /usr/libexec/bazzora/pin-deployment ]; then
-        sudo /usr/libexec/bazzora/pin-deployment || echo "⚠️  Épinglage impossible, la mise à jour continue."
-    fi
-
-    lancer systeme sudo rpm-ostree upgrade
-    lancer flatpak-systeme sudo flatpak update -y --system --noninteractive
-    lancer flatpak-utilisateur flatpak update -y --user --noninteractive
-    [ -n "$BREW" ] && lancer homebrew bash -c "\"$BREW\" update && \"$BREW\" upgrade"
-    command -v distrobox >/dev/null 2>&1 && lancer distrobox distrobox upgrade --all
-
-    ECHECS=0
-    for nom in "${!PIDS[@]}"; do
-        if wait "${PIDS[$nom]}"; then
-            echo -e "  ✅ $nom"
-        else
-            echo -e "  ❌ \033[31m$nom\033[0m (voir $LOGDIR/$nom.log)"
-            ECHECS=$((ECHECS + 1))
-        fi
-    done
-
-    # Nettoyage des runtimes Flatpak orphelins, une fois toutes les mises à jour terminées
-    sudo flatpak uninstall --unused -y --system --noninteractive >/dev/null 2>&1 || true
-    flatpak uninstall --unused -y --user --noninteractive >/dev/null 2>&1 || true
-
-    rpm-ostree status --pending-exit-77 >/dev/null 2>&1
-    if [ $? -eq 77 ]; then
-        echo -e "\n🔁 \033[1mNouvelle image système installée : redémarrez pour l'appliquer.\033[0m"
-    fi
-    if [ "$ECHECS" -eq 0 ]; then
-        echo -e "\n🎉 \033[32mTout est à jour.\033[0m"
-    else
-        echo -e "\n⚠️  \033[33m$ECHECS tâche(s) en échec.\033[0m"
-        exit 1
-    fi
+# Mise à jour : « ujust update » de Bazzite (uupd : système, Flatpaks, Homebrew), automatique chaque nuit.
+# Bazzora épingle le déploiement en cours avant chaque passage d'uupd (voir uupd.service.d).
 
 # Diagnostic en lecture seule : image, GPU AMD, réglages gaming, noyau et services
 [group("system")]
@@ -332,7 +271,7 @@ manage-claude-desktop ACTION="":
     # Anthropic ne publie Claude Desktop pour Linux qu'en .deb (Debian/Ubuntu). Le projet
     # communautaire aaddrick/claude-desktop-debian reconditionne ce .deb officiel en .rpm et
     # le publie dans un dépôt DNF signé. Le paquet est superposé à l'image (rpm-ostree) :
-    # il se met ensuite à jour avec le système (ujust bazzora-update, mises à jour Bazzite).
+    # il se met ensuite à jour avec le système (ujust update et mises à jour automatiques de Bazzite).
     PAQUET=claude-desktop-unofficial
     DEPOT=/etc/yum.repos.d/claude-desktop-unofficial.repo
     CLE=/etc/pki/rpm-gpg/RPM-GPG-KEY-claude-desktop-unofficial
@@ -620,20 +559,10 @@ manage-ollama ACTION="":
     esac
 
 # ==================================================
-# 🍺 HOMEBREW & BBREW
+# 🍺 HOMEBREW
 # ==================================================
 
-# Installe le wrapper bbrew
-[group("brew")]
-setup-brew:
-    #!/usr/bin/bash
-    set -euo pipefail
-
-    echo "📦 Installation du dépôt et du paquet bbrew..."
-    brew install Valkyrie00/homebrew-bbrew/bbrew
-
-    echo -e "\n🎉 \033[32mInstallation terminée !\033[0m"
-    echo "Ferme ce terminal et ouvres-en un nouveau pour utiliser la commande 'bbrew'."
+# Bold Brew (interface Homebrew) : lanceur de Bazzite, qui installe bbrew au premier lancement.
 
 # Gérer Visual Studio Code (usage: ujust manage-vscode install/uninstall)
 [group("brew")]
