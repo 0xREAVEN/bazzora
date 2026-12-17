@@ -52,7 +52,8 @@ Aucun gain de performance n'est revendiqué : les réglages ci-dessous n'ont pas
   SVG ([logo seul](files/system/usr/share/bazzora/logo/bazzora.svg), [avec le nom](files/system/usr/share/bazzora/logo/bazzora-nom.svg)), logo de `fastfetch` (la commande utilise la configuration
   Bazzora au lieu de celle de Bazzite, sauf si `~/.config/fastfetch/config.jsonc` existe) et filigrane de l'écran
   de démarrage Plymouth, embarqué dans l'initramfs reconstruit, logo de l'écran de connexion GDM et logo système
-  (Paramètres › À propos : icônes `bazzite-logo` et `distributor-logo` remplacées).
+  (Paramètres › À propos et icônes `bazzite-logo` / `distributor-logo`). Les images de `/usr/share/pixmaps` que
+  Bazzite remplace (logos « Fedora » utilisés par GNOME) sont toutes remplacées par celles de Bazzora.
 
 ## Réglages
 
