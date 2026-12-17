@@ -375,10 +375,13 @@ else
     ko "configuration Fastfetch invalide"
 fi
 
-# Écran de connexion : le logo que GDM affiche (clé logo de org.gnome.login-screen) est celui de Bazzora
-LOGO_GDM=$(dans_image bash -c "grep -rhs '^logo=' /usr/share/gdm/greeter-dconf-defaults /etc/dconf/db/gdm.d/ | tail -n1 | cut -d\\' -f2" || true)
+# Écran de connexion : le logo que GDM affiche (clé logo de org.gnome.login-screen) est celui de Bazzora.
+# Le greeter lit le profil dconf « gdm » (dont /usr/share/gdm/greeter-dconf-defaults, base compilée),
+# puis les valeurs par défaut des schémas.
+LOGO_GDM=$(dans_image bash -c 'DCONF_PROFILE=gdm dconf read /org/gnome/login-screen/logo 2>/dev/null; gsettings get org.gnome.login-screen logo 2>/dev/null' | tr -d "'" | grep -m1 . || true)
 if [ -z "$LOGO_GDM" ]; then
-    ko "logo GDM : réglage introuvable (greeter-dconf-defaults, gdm.d)"
+    ko "logo GDM : réglage introuvable (profil dconf gdm, schéma org.gnome.login-screen)"
+    dans_image bash -c 'cat /etc/dconf/profile/gdm 2>&1; grep -rlas -e gdm-logo -e login-screen /usr/share/gdm /etc/dconf /usr/share/glib-2.0/schemas 2>/dev/null' | sed 's/^/    /' | head -20
 elif [ "$(dans_image sha256sum "$LOGO_GDM" 2>/dev/null | cut -d' ' -f1)" = "$(sha256sum files/system/usr/share/pixmaps/fedora-gdm-logo.png | cut -d' ' -f1)" ]; then
     ok "logo GDM Bazzora ($LOGO_GDM)"
 else
