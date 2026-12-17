@@ -97,7 +97,8 @@ de la liste mais restent appelables par leur nom : voir [ujust-masked.list](file
 ## Commandes `ujust`
 
 ```bash
-ujust update                    # (Bazzite) Mise à jour système, Flatpaks, Homebrew ; automatique chaque nuit (uupd)
+ujust bazzora-update            # Mise à jour système, Homebrew, Flatpaks (uupd de Bazzite) : résumé en français, barre pacman
+ujust update                    # (Bazzite) La même mise à jour, journal brut en anglais ; automatique chaque nuit (uupd)
 ujust bazzora-doctor            # Diagnostic en lecture seule : image, GPU, réglages, services
 ujust toggle-amdgpu-overdrive   # Ajoute le bit overdrive (0x4000) au masque amdgpu, comme Bazzite, pour LACT
 ujust toggle-proton-hdr         # Proton Wayland + HDR pour tous les jeux, ou état HDR de chaque écran (Proton récent requis)
@@ -155,7 +156,7 @@ systemctl reboot
 * **Mises à jour découpées** : l'image est reconstruite en couches stables (`build-chunked-oci`), si bien qu'une mise à jour
   ne télécharge que les couches modifiées.
 * **Retour arrière** : `rpm-ostree rollback && systemctl reboot`, ou choisir le déploiement précédent dans le menu de démarrage.
-* **Version de secours épinglée** : avant chaque mise à jour par uupd (celle de la nuit comme `ujust update`), le déploiement
+* **Version de secours épinglée** : avant chaque mise à jour par uupd (celle de la nuit comme `ujust bazzora-update` ou `ujust update`), le déploiement
   en cours est épinglé ([10-bazzora-pin.conf](files/system/usr/lib/systemd/system/uupd.service.d/10-bazzora-pin.conf)).
   Une seule épingle Bazzora existe à la fois ; les épingles manuelles (`ostree admin pin`) ne sont jamais touchées.
 * **Publication testée** : chaque build est publié sous le tag `candidate`, puis vérifié en deux temps :

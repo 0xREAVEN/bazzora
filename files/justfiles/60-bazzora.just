@@ -2,8 +2,14 @@
 # 🚀 SYSTEM & UPDATES
 # ==================================================
 
-# Mise à jour : « ujust update » de Bazzite (uupd : système, Flatpaks, Homebrew), automatique chaque nuit.
+# La mise à jour elle-même est celle de Bazzite (uupd : système, Homebrew, Flatpak), automatique chaque nuit.
 # Bazzora épingle le déploiement en cours avant chaque passage d'uupd (voir uupd.service.d).
+# « bazzora-update » ne fait que l'afficher autrement que « ujust update » : résumé en français, barre pacman.
+
+# Tout mettre à jour maintenant (système, Homebrew, Flatpak) avec un résumé en français et une barre de progression
+[group("system")]
+bazzora-update:
+    /usr/libexec/bazzora/update
 
 # Diagnostic en lecture seule : image, GPU AMD, réglages gaming, noyau et services
 [group("system")]

@@ -59,7 +59,7 @@ fin
 section "2. Commandes ujust"
 if dans_image ujust --summary >/tmp/ujust.txt 2>&1; then
     ok "le justfile ujust complet se charge (aucune recette en double)"
-    for recette in update bazzora-doctor restore-skel setup-gsconnect manage-vscode \
+    for recette in update bazzora-update bazzora-doctor restore-skel setup-gsconnect manage-vscode \
                    toggle-amdgpu-overdrive global-fsr4 check-anticheat toggle-proton-hdr \
                    toggle-flatpak-setup clean-bazzora manage-claude-desktop; do
         if tr ' ' '\n' </tmp/ujust.txt | grep -qx "$recette"; then
@@ -220,6 +220,7 @@ for fichier in \
     /usr/libexec/bazzora/pin-deployment \
     /usr/libexec/bazzora/doctor \
     /usr/libexec/bazzora/btrfs-compress \
+    /usr/libexec/bazzora/update \
     /usr/lib/systemd/system/bazzora-btrfs-compress.service \
     /usr/share/bazzora/ujust-masked.list \
     /usr/lib/tuned/profiles/throughput-performance-bazzora/tuned.conf \
@@ -245,7 +246,7 @@ else
     ko "ppd.conf : le mode performance n'utilise pas le profil tuned Bazzora"
 fi
 
-for script in pin-deployment doctor btrfs-compress; do
+for script in pin-deployment doctor btrfs-compress update; do
     if dans_image test -x "/usr/libexec/bazzora/$script"; then
         ok "$script exécutable"
     else
@@ -304,6 +305,31 @@ if dans_image bash -n /etc/profile.d/bazzora-firstrun.sh /etc/profile.d/bazzora-
     ok "scripts shell valides"
 else
     ko "erreur de syntaxe dans un script shell"
+fi
+
+# Affichage de « ujust bazzora-update » : relit un court journal uupd (format réel) et vérifie le résumé.
+# /usr/libexec/uupd-update doit exister : c'est lui que le script lance pour une vraie mise à jour.
+dans_image test -x /usr/libexec/uupd-update && ok "uupd-update de Bazzite présent" \
+    || ko "/usr/libexec/uupd-update absent : ujust bazzora-update ne peut plus lancer la mise à jour"
+JOURNAL_UUPD='{"level":"INFO","msg":"Updating","module":"system","status":"starting","title":"System","progress":0,"total":4,"overall":0}
+{"level":"INFO","msg":"Command output","module":"system","status":"running","output":"[1/2] Fetching ostree chunk abc (50,1 Mo)...done"}
+{"level":"INFO","msg":"Command output","module":"system","status":"running","output":"Staging deployment...done"}
+{"level":"INFO","msg":"System module has completed.","module":"system","status":"finished","exit_code":0}
+{"level":"INFO","msg":"Updating","module":"brew","status":"starting","title":"Brew","progress":1,"total":4,"overall":25}
+{"level":"INFO","msg":"Command output","module":"brew","status":"running","output":"==> Upgraded 2 outdated packages:"}
+{"level":"INFO","msg":"Brew module has completed.","module":"brew","status":"finished","exit_code":0}
+{"level":"INFO","msg":"Updating","module":"flatpak","status":"starting","title":"Flatpak","progress":2,"total":4,"overall":50}
+{"level":"INFO","msg":"Command output","module":"flatpak","status":"running","output":"Nothing to update."}
+{"level":"INFO","msg":"Flatpak module has completed.","module":"flatpak","status":"finished","exit_code":1}
+{"level":"INFO","msg":"Updates Completed Successfully"}'
+if RESUME=$(printf '%s\n' "$JOURNAL_UUPD" | podman run -i --rm --network=none "$IMAGE" \
+        /usr/libexec/bazzora/update --rejouer /dev/stdin 2>&1); then
+    ko "bazzora-update : un module en échec doit donner un code de sortie non nul"
+elif grep -q "nouvelle image téléchargée" <<<"$RESUME" && grep -q "2 paquets mis à jour" <<<"$RESUME" \
+        && grep -q "Flatpak.*échec" <<<"$RESUME"; then
+    ok "bazzora-update : résumé du journal uupd correct"
+else
+    ko "bazzora-update : résumé inattendu"; echo "$RESUME" | sed 's/^/    /'
 fi
 
 if dans_image systemd-tmpfiles --dry-run --create \
