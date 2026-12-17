@@ -259,6 +259,197 @@ toggle-amdgpu-overdrive:
         *) echo "Aucune modification apportée." ;;
     esac
 
+# Ordonnanceur de processus sched_ext (bpfland, lavd…) : essayer, garder au démarrage ou désactiver. Options : enable | try | disable | status | help, puis l'ordonnanceur et le mode (ex. « ujust toggle-scx enable bpfland gaming »)
+[group("gaming")]
+toggle-scx ACTION="" SCHED="" MODE="":
+    #!/usr/bin/bash
+    set -eo pipefail
+    source /usr/lib/ujust/ujust.sh
+    if [[ $(id -u) -eq 0 ]]; then
+        echo "Ne lancez pas cette commande en root."
+        exit 1
+    fi
+    if ! command -v scxctl >/dev/null 2>&1; then
+        echo "scxctl introuvable : cette image ne fournit pas les outils sched_ext (scx-tools)."
+        exit 1
+    fi
+
+    # Bazzite installe les ordonnanceurs (scx-scheds) et scx_loader (scx-tools), mais laisse
+    # scx_loader désactivé et ne nomme aucun ordonnanceur par défaut. Au démarrage, scx_loader
+    # ne lance que celui de « default_sched » : il le lit dans /etc/scx_loader/config.toml,
+    # avant /etc/scx_loader.toml et /usr/share/scx_loader/. Ensuite, les profils tuned de
+    # Bazzite changent le mode quand scx_loader est activé : performance → gaming,
+    # équilibré → auto, économie d'énergie → powersave (le profil performance de Bazzora hérite
+    # de celui de Bazzite). scx_loader démarre aussi à la demande par D-Bus : l'état ne
+    # l'interroge que s'il tourne déjà, pour ne pas relancer l'ordonnanceur par défaut.
+    CONFIG=/etc/scx_loader/config.toml
+    MARQUE="# Écrit par « ujust toggle-scx » (Bazzora)"
+    MODES=(gaming auto lowlatency powersave server)
+
+    loader_actif() { systemctl is-active --quiet scx_loader.service; }
+    loader_active_au_demarrage() { [[ $(systemctl is-enabled scx_loader.service 2>/dev/null) == enabled ]]; }
+    config_bazzora() { [[ -f "$CONFIG" ]] && head -n 1 "$CONFIG" | grep -qF "$MARQUE"; }
+    # Ordonnanceur courant en minuscules (vide si aucun) : « running Bpfland in Gaming mode »
+    sched_courant() {
+        loader_actif || return 0
+        scxctl get 2>/dev/null | sed -n 's/^running \([A-Za-z0-9]*\).*/\1/p' | tr '[:upper:]' '[:lower:]'
+    }
+    # Ordonnanceurs que scx_loader sait lancer : supported schedulers: ["bpfland", "lavd", ...]
+    liste_scheds() {
+        scxctl list | sed -n 's/^supported schedulers: //p' | tr -d '[]",'
+    }
+    # Mode TOML de scx_loader à partir du nom accepté par scxctl
+    mode_toml() {
+        case "$1" in
+            gaming) echo Gaming ;; auto) echo Auto ;; lowlatency) echo LowLatency ;;
+            powersave) echo PowerSave ;; server) echo Server ;;
+        esac
+    }
+
+    afficher_etat() {
+        local courant
+        courant=$(sched_courant)
+        if [[ -n "$courant" ]]; then
+            echo -e "En cours      : ${green}${bold}$(scxctl get | sed 's/^running //')${normal}"
+        else
+            echo -e "En cours      : ${yellow}${bold}aucun${normal} (ordonnanceur du noyau, EEVDF)"
+        fi
+        if loader_active_au_demarrage; then
+            local defaut
+            defaut=$(sed -n 's/^default_sched *= *"scx_\(.*\)"/\1/p' "$CONFIG" 2>/dev/null)
+            local mode
+            mode=$(sed -n 's/^default_mode *= *"\(.*\)"/\1/p' "$CONFIG" 2>/dev/null)
+            if [[ -n "$defaut" ]]; then
+                echo -e "Au démarrage  : ${green}${bold}$defaut${normal}, mode ${mode:-Auto} ($CONFIG)"
+            else
+                echo -e "Au démarrage  : ${yellow}${bold}scx_loader activé, mais aucun ordonnanceur par défaut${normal}"
+            fi
+        else
+            echo "Au démarrage  : désactivé"
+        fi
+        echo "Profil tuned  : $(tuned-adm active 2>/dev/null | sed 's/.*: //' || echo inconnu)"
+    }
+
+    choisir_sched() {
+        if [[ -n "$SCHED" ]]; then
+            SCHED=${SCHED#scx_}
+        else
+            local dispo=() s
+            read -r -a dispo <<< "$(liste_scheds)"
+            # bpfland d'abord : polyvalent, réglé pour le jeu en mode gaming
+            local choix=()
+            for s in bpfland lavd cosmos; do
+                [[ " ${dispo[*]} " == *" $s "* ]] && choix+=("$s")
+            done
+            for s in "${dispo[@]}"; do
+                [[ " ${choix[*]} " == *" $s "* ]] || choix+=("$s")
+            done
+            echo "bpfland : polyvalent, privilégie les tâches interactives (recommandé)."
+            echo "lavd    : pensé pour le jeu (Steam Deck), vise une latence faible et régulière."
+            echo "cosmos  : léger, ordonnanceur par défaut de scx_loader."
+            SCHED=$(ugum choose "${choix[@]}")
+        fi
+        if ! liste_scheds | tr ' ' '\n' | grep -qx "$SCHED"; then
+            echo "Ordonnanceur inconnu : « $SCHED ». Disponibles : $(liste_scheds)"
+            exit 1
+        fi
+    }
+
+    choisir_mode() {
+        if [[ -z "$MODE" ]]; then
+            echo "Le mode change seul avec le profil d'énergie (performance → gaming, équilibré → auto)."
+            MODE=$(ugum choose "${MODES[@]}")
+        fi
+        if [[ -z $(mode_toml "$MODE") ]]; then
+            echo "Mode inconnu : « $MODE ». Modes : ${MODES[*]}"
+            exit 1
+        fi
+    }
+
+    lancer() {
+        if [[ -n $(sched_courant) ]]; then
+            sudo scxctl switch -s "$SCHED" -m "$MODE"
+        else
+            sudo scxctl start -s "$SCHED" -m "$MODE"
+        fi
+    }
+
+    essayer() {
+        sudo systemctl start scx_loader.service
+        choisir_sched
+        choisir_mode
+        lancer
+        echo -e "✅ ${green}${bold}$SCHED actif${normal} jusqu'au prochain redémarrage."
+        echo "Pour le garder : « ujust toggle-scx enable $SCHED $MODE »."
+    }
+
+    activer() {
+        sudo systemctl start scx_loader.service
+        choisir_sched
+        choisir_mode
+        if [[ -f "$CONFIG" ]] && ! config_bazzora; then
+            sudo cp -a "$CONFIG" "$CONFIG.bak"
+            echo "Ancienne configuration sauvegardée : $CONFIG.bak"
+        fi
+        sudo mkdir -p "$(dirname "$CONFIG")"
+        printf '%s\n# Ordonnanceur lancé par scx_loader au démarrage. Modifier avec « ujust toggle-scx ».\ndefault_sched = "scx_%s"\ndefault_mode = "%s"\n' \
+            "$MARQUE" "$SCHED" "$(mode_toml "$MODE")" \
+            | sudo tee "$CONFIG" >/dev/null
+        sudo systemctl enable scx_loader.service
+        lancer
+        echo -e "✅ ${green}${bold}$SCHED activé${normal}, maintenant et à chaque démarrage."
+        echo "Le mode suit ensuite le profil d'énergie (performance → gaming)."
+    }
+
+    desactiver() {
+        if [[ -n $(sched_courant) ]]; then
+            sudo scxctl stop
+        fi
+        if config_bazzora; then
+            sudo rm -f "$CONFIG"
+            if [[ -f "$CONFIG.bak" ]]; then
+                sudo mv "$CONFIG.bak" "$CONFIG"
+                echo "Configuration précédente restaurée : $CONFIG"
+            fi
+        fi
+        sudo systemctl disable --now scx_loader.service
+        echo -e "${yellow}${bold}Désactivé.${normal} Retour à l'ordonnanceur du noyau (EEVDF), au démarrage aussi."
+    }
+
+    OPTION="{{ ACTION }}"
+    SCHED="{{ SCHED }}"
+    MODE="{{ MODE }}"
+    if [[ -z "$OPTION" ]]; then
+        echo "${bold}sched_ext : ordonnanceur de processus alternatif${normal}"
+        echo "Remplace l'ordonnanceur du noyau sans redémarrer. Utile en jeu quand le processeur est chargé"
+        echo "(compilation, stream, shaders) ; sinon, la différence est souvent faible."
+        echo ""
+        afficher_etat
+        echo ""
+        OPTION=$(ugum choose \
+            "Essayer jusqu'au redémarrage" \
+            "Activer (au démarrage aussi)" \
+            "Désactiver" \
+            "Quitter sans rien modifier")
+    fi
+    case "$OPTION" in
+        "Essayer jusqu'au redémarrage"|try) essayer ;;
+        "Activer (au démarrage aussi)"|enable) activer ;;
+        "Désactiver"|disable) desactiver ;;
+        status) afficher_etat ;;
+        help)
+            echo "Utilisation : ujust toggle-scx <option> [ordonnanceur] [mode]"
+            echo "  try      lance un ordonnanceur jusqu'au prochain redémarrage"
+            echo "  enable   le lance maintenant et à chaque démarrage (scx_loader activé)"
+            echo "  disable  revient à l'ordonnanceur du noyau et désactive scx_loader"
+            echo "  status   ordonnanceur en cours, celui du démarrage et profil d'énergie"
+            echo "  ordonnanceurs : $(loader_actif && liste_scheds || echo 'bpfland, lavd, cosmos…')"
+            echo "  modes : ${MODES[*]}"
+            echo "Exemple : ujust toggle-scx enable bpfland gaming"
+            ;;
+        *) echo "Aucune modification apportée." ;;
+    esac
+
 # ==================================================
 # 🤖 APPLICATIONS
 # ==================================================
