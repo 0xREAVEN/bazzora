@@ -413,6 +413,15 @@ for logo in $LOGOS_GCC; do
     fi
 done
 
+# Nom affiché (titre des entrées GRUB créées par ostree, À propos) : Bazzora ; identifiant inchangé (outils Bazzite)
+NOMS_OS=$(dans_image bash -c '. /usr/lib/os-release; echo "$NAME|$PRETTY_NAME|${BOOTLOADER_NAME:-}|$ID"' 2>/dev/null || true)
+IFS='|' read -r OS_NAME OS_PRETTY OS_BOOT OS_ID <<<"$NOMS_OS"
+if [ "$OS_NAME" = "Bazzora" ] && [[ "$OS_PRETTY" == Bazzora* ]] && [[ -z "$OS_BOOT" || "$OS_BOOT" == Bazzora* ]] && [ "$OS_ID" = "bazzite" ]; then
+    ok "os-release : nom affiché « $OS_PRETTY », ID=$OS_ID conservé"
+else
+    ko "os-release : NAME=$OS_NAME PRETTY_NAME=$OS_PRETTY BOOTLOADER_NAME=$OS_BOOT ID=$OS_ID"
+fi
+
 # « fastfetch » doit utiliser la configuration Bazzora, pas celle de Bazzite (alias de bazzite-neofetch.sh)
 # Shell de connexion interactif : /etc/profile lit /etc/profile.d/*.sh comme sur le bureau
 # (le dossier personnel de root est vide dans le conteneur, sans .bashrc pour lire /etc/bashrc).

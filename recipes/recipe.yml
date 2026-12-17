@@ -175,6 +175,8 @@ modules:
   - type: script
     scripts:
       - debloat.sh
+      # Nom affiché « Bazzora » (menu GRUB, À propos) : champs d'affichage d'os-release seulement
+      - os-release.sh
 
   # 5. Flatpaks par défaut (écosystème épuré)
   - type: default-flatpaks

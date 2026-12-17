@@ -54,6 +54,8 @@ Aucun gain de performance n'est revendiqué : les réglages ci-dessous n'ont pas
   de démarrage Plymouth, embarqué dans l'initramfs reconstruit, logo de l'écran de connexion GDM et logo système
   (Paramètres › À propos et icônes `bazzite-logo` / `distributor-logo`). Les images de `/usr/share/pixmaps` que
   Bazzite remplace (logos « Fedora » utilisés par GNOME) sont toutes remplacées par celles de Bazzora.
+* **Nom affiché « Bazzora »** (menu GRUB, À propos) : seuls `NAME`, `PRETTY_NAME` et `BOOTLOADER_NAME` d'os-release
+  changent ; `ID=bazzite` est conservé pour les outils de Bazzite ([os-release.sh](files/scripts/os-release.sh)).
 
 ## Réglages
 
