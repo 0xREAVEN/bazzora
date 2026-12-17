@@ -385,6 +385,17 @@ else
     ko "logo GDM : $LOGO_GDM n'est pas le logo Bazzora"
 fi
 
+# Paramètres > À propos : l'icône nommée par LOGO= dans os-release est le cristal Bazzora
+LOGO_OS=$(dans_image bash -c '. /usr/lib/os-release; echo "${LOGO:-}"' 2>/dev/null || true)
+ICONE_OS="/usr/share/icons/hicolor/scalable/places/${LOGO_OS}.svg"
+if [ -z "$LOGO_OS" ]; then
+    ko "logo système : LOGO= absent de /usr/lib/os-release"
+elif [ "$(dans_image sha256sum "$ICONE_OS" 2>/dev/null | cut -d' ' -f1)" = "$(sha256sum files/system/usr/share/bazzora/logo/bazzora.svg | cut -d' ' -f1)" ]; then
+    ok "logo système Bazzora ($ICONE_OS)"
+else
+    ko "logo système : $ICONE_OS (LOGO=$LOGO_OS) n'est pas le logo Bazzora"
+fi
+
 # « fastfetch » doit utiliser la configuration Bazzora, pas celle de Bazzite (alias de bazzite-neofetch.sh)
 # Shell de connexion interactif : /etc/profile lit /etc/profile.d/*.sh comme sur le bureau
 # (le dossier personnel de root est vide dans le conteneur, sans .bashrc pour lire /etc/bashrc).
