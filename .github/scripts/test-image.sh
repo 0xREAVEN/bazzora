@@ -375,6 +375,16 @@ else
     ko "configuration Fastfetch invalide"
 fi
 
+# Écran de connexion : le logo que GDM affiche (clé logo de org.gnome.login-screen) est celui de Bazzora
+LOGO_GDM=$(dans_image bash -c "grep -rhs '^logo=' /usr/share/gdm/greeter-dconf-defaults /etc/dconf/db/gdm.d/ | tail -n1 | cut -d\\' -f2" || true)
+if [ -z "$LOGO_GDM" ]; then
+    ko "logo GDM : réglage introuvable (greeter-dconf-defaults, gdm.d)"
+elif [ "$(dans_image sha256sum "$LOGO_GDM" 2>/dev/null | cut -d' ' -f1)" = "$(sha256sum files/system/usr/share/pixmaps/fedora-gdm-logo.png | cut -d' ' -f1)" ]; then
+    ok "logo GDM Bazzora ($LOGO_GDM)"
+else
+    ko "logo GDM : $LOGO_GDM n'est pas le logo Bazzora"
+fi
+
 # « fastfetch » doit utiliser la configuration Bazzora, pas celle de Bazzite (alias de bazzite-neofetch.sh)
 # Shell de connexion interactif : /etc/profile lit /etc/profile.d/*.sh comme sur le bureau
 # (le dossier personnel de root est vide dans le conteneur, sans .bashrc pour lire /etc/bashrc).

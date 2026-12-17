@@ -51,7 +51,7 @@ Aucun gain de performance n'est revendiqué : les réglages ci-dessous n'ont pas
 * **Logo Bazzora** (cristal de bazzite et croix de manette, palette Fedora) :
   SVG ([logo seul](files/system/usr/share/bazzora/logo/bazzora.svg), [avec le nom](files/system/usr/share/bazzora/logo/bazzora-nom.svg)), logo de `fastfetch` (la commande utilise la configuration
   Bazzora au lieu de celle de Bazzite, sauf si `~/.config/fastfetch/config.jsonc` existe) et filigrane de l'écran
-  de démarrage Plymouth, embarqué dans l'initramfs reconstruit.
+  de démarrage Plymouth, embarqué dans l'initramfs reconstruit, et logo de l'écran de connexion GDM.
 
 ## Réglages
 
