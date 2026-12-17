@@ -102,6 +102,7 @@ ujust update                    # (Bazzite) La même mise à jour, journal brut 
 ujust bazzora-doctor            # Diagnostic en lecture seule : image, GPU, réglages, services
 ujust toggle-amdgpu-overdrive   # Ajoute le bit overdrive (0x4000) au masque amdgpu, comme Bazzite, pour LACT
 ujust toggle-proton-hdr         # Proton Wayland + HDR pour tous les jeux, ou état HDR de chaque écran (Proton récent requis)
+ujust toggle-scx                # Ordonnanceur sched_ext (bpfland, lavd…) : essai, activation au démarrage, retour au noyau
 ujust check-anticheat           # (Bazzite) Prérequis Easy Anti-Cheat ; --set-kargs pose les arguments noyau
 ujust global-fsr4               # (Bazzite) Upgrade FSR 4 global sur RDNA 4
 ujust configure-snapshots       # (Bazzite) Snapshots snapper de /var/home
