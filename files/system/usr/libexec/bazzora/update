@@ -1,0 +1,275 @@
+#!/usr/bin/python3
+# =============================================================================
+# Bazzora — affichage simplifié de la mise à jour (« ujust bazzora-update »)
+#
+# Ne met rien à jour lui-même : lance /usr/libexec/uupd-update de Bazzite (le même
+# moteur que « ujust update » et que la mise à jour automatique de la nuit) et
+# traduit son journal JSON en un résumé court en français, avec une barre de
+# progression façon pacman d'Arch (ILoveCandy).
+#
+#   Système   ✔ nouvelle image téléchargée (redémarrage nécessaire)
+#   Homebrew  ✔ 2 paquets mis à jour
+#   Flatpak   [-------------c o  o  o  o  o ]  58 %
+#
+# Le journal complet reste disponible : journalctl -b -u 'uupd*'
+# Option --rejouer FICHIER : relit un journal enregistré au lieu de lancer la
+# mise à jour (pour tester l'affichage, sans privilèges).
+# =============================================================================
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import threading
+import time
+
+UUPD = "/usr/libexec/uupd-update"
+JOURNAL = "journalctl -b -u 'uupd*'"
+
+NOMS = {"system": "Système", "brew": "Homebrew", "flatpak": "Flatpak", "distrobox": "Distrobox"}
+LARGEUR_NOM = 12
+
+GRAS, VERT, ROUGE, JAUNE, GRIS, RAZ = "\033[1m", "\033[32m", "\033[31m", "\033[33m", "\033[2m", "\033[0m"
+TTY = sys.stdout.isatty()
+if not TTY:
+    GRAS = VERT = ROUGE = JAUNE = GRIS = RAZ = ""
+
+CONTROLE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]|\x1b\[[0-9;]*[A-Za-z]")
+
+
+def nettoie(texte):
+    return CONTROLE.sub("", texte or "").strip()
+
+
+def pluriel(n, mot):
+    return f"{n} {mot}{'s' if n > 1 else ''}"
+
+
+class Module:
+    def __init__(self, cle):
+        self.cle = cle
+        self.nom = NOMS.get(cle, cle.capitalize())
+        self.lignes = []          # sortie brute, pour le message d'erreur
+        self.code = None          # code de sortie (None tant que pas fini)
+        self.etapes = (0, 0)      # [i/n] annoncé par rpm-ostree (couches téléchargées)
+
+    def ajoute(self, ligne):
+        ligne = nettoie(ligne)
+        if not ligne:
+            return
+        self.lignes.append(ligne)
+        m = re.match(r"\[(\d+)/(\d+)\] Fetching", ligne)
+        if m:
+            self.etapes = (int(m.group(1)), int(m.group(2)))
+
+    def avancement(self):
+        """Estimation 0..1 de l'avancement dans le module, faute de mieux côté uupd."""
+        fait, total = self.etapes
+        if total:
+            return min(0.9, 0.1 + 0.7 * fait / total)
+        return 1 - 0.93 ** len(self.lignes)
+
+    def resume(self):
+        texte = "\n".join(self.lignes)
+        if self.cle == "system":
+            if "No upgrade available" in texte:
+                return "déjà à jour"
+            if "Staging deployment" in texte or "systemctl reboot" in texte:
+                if "Fetching ostree chunk" in texte:
+                    return "nouvelle image téléchargée"
+                paquets = sum(1 for l in self.lignes if " -> " in l)
+                if paquets:
+                    return pluriel(paquets, "paquet") + " mis à jour"
+                return "nouvelle version prête"
+            return "terminé"
+        if self.cle == "brew":
+            m = re.search(r"Upgraded (\d+) outdated package", texte)
+            n = int(m.group(1)) if m else len(re.findall(r"^==> Upgrading \S+$", texte, re.M))
+            return pluriel(n, "paquet") + " mis à jour" if n else "déjà à jour"
+        if self.cle == "flatpak":
+            n = sum(1 for l in self.lignes if l.startswith("Updating ") and not l.startswith("Updating Flatpak"))
+            return pluriel(n, "élément") + " mis à jour" if n else "déjà à jour"
+        return "terminé"
+
+
+class Affichage:
+    """Barre de progression pacman, redessinée sur la dernière ligne du terminal."""
+
+    def __init__(self):
+        self.pourcent = 0.0
+        self.titre = "Préparation"
+        self.bouche = True
+        self.verrou = threading.Lock()
+        self.fini = threading.Event()
+        self.barre_visible = False
+
+    def barre(self):
+        colonnes = shutil.get_terminal_size((80, 24)).columns
+        largeur = max(10, min(50, colonnes - LARGEUR_NOM - 14))
+        mange = int(largeur * self.pourcent / 100)
+        cases = []
+        for i in range(largeur):
+            if i < mange:
+                cases.append("-")
+            elif i == mange and mange < largeur:
+                cases.append(f"{JAUNE}{GRAS}{'C' if self.bouche else 'c'}{RAZ}")
+            elif (i - mange) % 3 == 0:
+                cases.append("o")
+            else:
+                cases.append(" ")
+        if mange >= largeur:
+            cases[-1] = f"{JAUNE}{GRAS}c{RAZ}"
+        return f"{GRAS}{self.titre:<{LARGEUR_NOM}}{RAZ}[{''.join(cases)}] {self.pourcent:3.0f} %"
+
+    def dessine(self):
+        if TTY:
+            sys.stdout.write("\r\033[K" + self.barre())
+            sys.stdout.flush()
+            self.barre_visible = True
+
+    def efface(self):
+        if TTY and self.barre_visible:
+            sys.stdout.write("\r\033[K")
+            self.barre_visible = False
+
+    def ecrit(self, texte):
+        with self.verrou:
+            self.efface()
+            print(texte)
+            self.dessine()
+
+    def maj(self, titre=None, pourcent=None):
+        with self.verrou:
+            if titre is not None:
+                self.titre = titre
+            if pourcent is not None:
+                self.pourcent = max(self.pourcent, min(100.0, pourcent))
+            self.dessine()
+
+    def anime(self):
+        while not self.fini.wait(0.3):
+            with self.verrou:
+                self.bouche = not self.bouche
+                self.dessine()
+
+
+def ligne_module(module, ok):
+    marque = f"{VERT}✔{RAZ}" if ok else f"{ROUGE}✘{RAZ}"
+    detail = module.resume() if ok else f"{ROUGE}échec (code {module.code}){RAZ}"
+    return f"{GRAS}{module.nom:<{LARGEUR_NOM}}{RAZ}{marque} {detail}"
+
+
+def main():
+    rejouer = None
+    if len(sys.argv) == 3 and sys.argv[1] == "--rejouer":
+        rejouer = sys.argv[2]
+    elif len(sys.argv) > 1:
+        print("Usage : update [--rejouer JOURNAL]", file=sys.stderr)
+        return 2
+
+    print(f"{GRAS}🔄 Mise à jour de Bazzora{RAZ} {GRIS}(système, Homebrew, Flatpak){RAZ}\n")
+
+    if rejouer:
+        source = open(rejouer, encoding="utf-8", errors="replace")
+        processus = None
+    else:
+        processus = subprocess.Popen([UUPD], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                     text=True, errors="replace", start_new_session=True)
+        source = processus.stdout
+
+    affichage = Affichage()
+    animation = threading.Thread(target=affichage.anime, daemon=True)
+    animation.start()
+    affichage.maj()
+
+    modules = {}
+    courant = None
+    base, tranche = 0.0, 25.0
+    reussi = None
+    erreurs = []
+
+    def arret(*_):
+        affichage.fini.set()
+        affichage.efface()
+        print(f"\n{JAUNE}Affichage interrompu. La mise à jour continue en arrière-plan.{RAZ}")
+        print(f"{GRIS}Suivi : {JOURNAL} -f{RAZ}")
+        if processus:
+            os.killpg(processus.pid, signal.SIGTERM)
+        sys.exit(130)
+
+    signal.signal(signal.SIGINT, arret)
+
+    for brut in source:
+        if rejouer:
+            time.sleep(0.04)
+        try:
+            ev = json.loads(brut)
+        except ValueError:
+            continue
+        if not isinstance(ev, dict):
+            continue
+        cle = ev.get("module")
+        statut = ev.get("status")
+
+        if ev.get("msg") == "Updates Completed Successfully":
+            reussi = True
+        if ev.get("level") == "ERROR":
+            erreurs.append(nettoie(ev.get("msg")))
+        if not cle:
+            continue
+
+        module = modules.setdefault(cle, Module(cle))
+        if statut == "starting":
+            courant = module
+            total = ev.get("total") or 4
+            tranche = 100.0 / total
+            base = float(ev.get("overall", base))
+            affichage.maj(titre=module.nom, pourcent=base)
+        elif statut == "running":
+            if ev.get("msg") == "Command output":
+                module.ajoute(ev.get("output"))
+            if module is courant:
+                affichage.maj(pourcent=base + tranche * module.avancement())
+        elif statut == "finished":
+            module.code = ev.get("exit_code", 0)
+            affichage.ecrit(ligne_module(module, module.code == 0))
+            affichage.maj(pourcent=base + tranche)
+
+    code = processus.wait() if processus else (0 if reussi else 1)
+    if code == 0 and reussi is not False:
+        affichage.maj(titre="Terminé", pourcent=100)
+    time.sleep(0.4 if TTY else 0)
+    affichage.fini.set()
+    with affichage.verrou:
+        affichage.dessine()
+        if TTY:
+            print()
+
+    echecs = [m for m in modules.values() if m.code not in (0, None)]
+    for m in echecs:
+        print(f"\n{ROUGE}{GRAS}{m.nom} : dernières lignes{RAZ}")
+        for l in m.lignes[-6:]:
+            print(f"  {GRIS}{l}{RAZ}")
+    for e in erreurs[-3:]:
+        print(f"{ROUGE}Erreur : {e}{RAZ}")
+
+    print()
+    try:
+        redemarrer = subprocess.run(["rpm-ostree", "status", "--pending-exit-77"],
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 77
+    except OSError:
+        redemarrer = False
+    if redemarrer:
+        print(f"🔁 {GRAS}Nouvelle version prête : redémarre pour l'appliquer.{RAZ}")
+    if code == 0 and not echecs:
+        print(f"🎉 {VERT}{GRAS}Tout est à jour.{RAZ}")
+    else:
+        print(f"⚠️  {JAUNE}{GRAS}La mise à jour a rencontré un problème.{RAZ}")
+        print(f"{GRIS}Journal complet : {JOURNAL}{RAZ}")
+    return code if code else (1 if echecs else 0)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

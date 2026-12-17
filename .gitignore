@@ -3,3 +3,5 @@ cosign.private
 /Containerfile
 *.swp
 *~
+__pycache__/
+*.pyc

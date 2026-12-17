@@ -4,7 +4,7 @@
 
 |  Commande | Description |
 | ------- | ----------- |
-| `ujust update` | Tout mettre à jour maintenant (système, Flatpaks, brew) ; automatique chaque nuit |
+| `ujust bazzora-update` | Tout mettre à jour maintenant (système, Flatpaks, brew) ; automatique chaque nuit |
 | `ujust bazzora-doctor` | Vérifier la santé du système et des réglages gaming |
 | `ujust --choose` | Parcourir toutes les commandes ujust |
 | `ujust toggle-user-motd` | Afficher / masquer cette bannière |
