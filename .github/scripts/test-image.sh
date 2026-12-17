@@ -114,8 +114,25 @@ ABSENTS=$(dans_image rpm -q "${GARDES[@]}" 2>&1 | grep "is not installed" || tru
 if [ -z "$ABSENTS" ]; then
     ok "les ${#GARDES[@]} paquets conservés sont présents"
 else
-    ko "paquets censés être conservés mais absents :"
-    sed 's/^/    /' <<<"$ABSENTS"
+    # Un paquet absent aussi de la base Bazzite (module noyau pas encore reconstruit pour un
+    # nouveau noyau, paquet retiré en amont) n'est pas une régression Bazzora : avertissement seulement.
+    if [ "$BASE_PULLED" != 1 ]; then
+        podman pull -q "$BASE" >/dev/null && BASE_PULLED=1
+    fi
+    REGRESSIONS=""
+    while read -r paquet; do
+        if dans_base rpm -q "$paquet" >/dev/null 2>&1; then
+            REGRESSIONS+="$paquet"$'\n'
+        else
+            attention "$paquet absent aussi de la base Bazzite : défaut amont, non bloquant"
+        fi
+    done < <(awk '{print $2}' <<<"$ABSENTS")
+    if [ -z "$REGRESSIONS" ]; then
+        ok "paquets conservés : aucun retiré par Bazzora"
+    else
+        ko "paquets censés être conservés mais retirés par Bazzora :"
+        sed '/^$/d; s/^/    /' <<<"$REGRESSIONS"
+    fi
 fi
 
 # Paquets interdits par la politique Full AMD (qu'ils viennent de la base ou non)
