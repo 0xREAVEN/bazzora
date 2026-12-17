@@ -194,6 +194,7 @@ for fichier in \
     /etc/profile.d/bazzora-fastfetch.sh \
     /etc/fastfetch/config.jsonc \
     /usr/share/bazzora/logo/bazzora.svg \
+    /usr/share/bazzora/logo/bazzora-nom.svg \
     /usr/share/bazzora/logo/fastfetch.ansi \
     /usr/share/plymouth/themes/spinner/watermark.png \
     /usr/share/backgrounds/bazzora/background.jpg \
