@@ -375,6 +375,30 @@ else
     ko "configuration Fastfetch invalide"
 fi
 
+# Écran de connexion : le logo que GDM affiche (clé logo de org.gnome.login-screen) est celui de Bazzora.
+# Le greeter lit le profil dconf « gdm » (dont /usr/share/gdm/greeter-dconf-defaults, base compilée),
+# puis les valeurs par défaut des schémas.
+LOGO_GDM=$(dans_image bash -c 'DCONF_PROFILE=gdm dconf read /org/gnome/login-screen/logo 2>/dev/null; gsettings get org.gnome.login-screen logo 2>/dev/null' | tr -d "'" | grep -m1 . || true)
+if [ -z "$LOGO_GDM" ]; then
+    ko "logo GDM : réglage introuvable (profil dconf gdm, schéma org.gnome.login-screen)"
+    dans_image bash -c 'cat /etc/dconf/profile/gdm 2>&1; grep -rlas -e gdm-logo -e login-screen /usr/share/gdm /etc/dconf /usr/share/glib-2.0/schemas 2>/dev/null' | sed 's/^/    /' | head -20
+elif [ "$(dans_image sha256sum "$LOGO_GDM" 2>/dev/null | cut -d' ' -f1)" = "$(sha256sum files/system/usr/share/pixmaps/fedora-gdm-logo.png | cut -d' ' -f1)" ]; then
+    ok "logo GDM Bazzora ($LOGO_GDM)"
+else
+    ko "logo GDM : $LOGO_GDM n'est pas le logo Bazzora"
+fi
+
+# Paramètres > À propos : l'icône nommée par LOGO= dans os-release est le cristal Bazzora
+LOGO_OS=$(dans_image bash -c '. /usr/lib/os-release; echo "${LOGO:-}"' 2>/dev/null || true)
+ICONE_OS="/usr/share/icons/hicolor/scalable/places/${LOGO_OS}.svg"
+if [ -z "$LOGO_OS" ]; then
+    ko "logo système : LOGO= absent de /usr/lib/os-release"
+elif [ "$(dans_image sha256sum "$ICONE_OS" 2>/dev/null | cut -d' ' -f1)" = "$(sha256sum files/system/usr/share/bazzora/logo/bazzora.svg | cut -d' ' -f1)" ]; then
+    ok "logo système Bazzora ($ICONE_OS)"
+else
+    ko "logo système : $ICONE_OS (LOGO=$LOGO_OS) n'est pas le logo Bazzora"
+fi
+
 # « fastfetch » doit utiliser la configuration Bazzora, pas celle de Bazzite (alias de bazzite-neofetch.sh)
 # Shell de connexion interactif : /etc/profile lit /etc/profile.d/*.sh comme sur le bureau
 # (le dossier personnel de root est vide dans le conteneur, sans .bashrc pour lire /etc/bashrc).
