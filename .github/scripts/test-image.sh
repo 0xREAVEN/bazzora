@@ -350,10 +350,13 @@ else
 fi
 
 # « fastfetch » doit utiliser la configuration Bazzora, pas celle de Bazzite (alias de bazzite-neofetch.sh)
-if dans_image bash -ic 'alias fastfetch' 2>/dev/null | grep -q '/etc/fastfetch/config.jsonc'; then
+# Shell de connexion interactif : /etc/profile lit /etc/profile.d/*.sh comme sur le bureau
+# (le dossier personnel de root est vide dans le conteneur, sans .bashrc pour lire /etc/bashrc).
+ALIAS_FF=$(dans_image bash -lic 'alias fastfetch' 2>/dev/null || true)
+if grep -q '/etc/fastfetch/config.jsonc' <<<"$ALIAS_FF"; then
     ok "alias fastfetch vers la configuration Bazzora"
 else
-    ko "alias fastfetch : la configuration Bazzite reste utilisée"
+    ko "alias fastfetch : la configuration Bazzite reste utilisée (${ALIAS_FF:-aucun alias})"
 fi
 fin
 
