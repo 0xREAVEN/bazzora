@@ -114,8 +114,25 @@ ABSENTS=$(dans_image rpm -q "${GARDES[@]}" 2>&1 | grep "is not installed" || tru
 if [ -z "$ABSENTS" ]; then
     ok "les ${#GARDES[@]} paquets conservés sont présents"
 else
-    ko "paquets censés être conservés mais absents :"
-    sed 's/^/    /' <<<"$ABSENTS"
+    # Un paquet absent aussi de la base Bazzite (module noyau pas encore reconstruit pour un
+    # nouveau noyau, paquet retiré en amont) n'est pas une régression Bazzora : avertissement seulement.
+    if [ "$BASE_PULLED" != 1 ]; then
+        podman pull -q "$BASE" >/dev/null && BASE_PULLED=1
+    fi
+    REGRESSIONS=""
+    while read -r paquet; do
+        if dans_base rpm -q "$paquet" >/dev/null 2>&1; then
+            REGRESSIONS+="$paquet"$'\n'
+        else
+            attention "$paquet absent aussi de la base Bazzite : défaut amont, non bloquant"
+        fi
+    done < <(awk '{print $2}' <<<"$ABSENTS")
+    if [ -z "$REGRESSIONS" ]; then
+        ok "paquets conservés : aucun retiré par Bazzora"
+    else
+        ko "paquets censés être conservés mais retirés par Bazzora :"
+        sed '/^$/d; s/^/    /' <<<"$REGRESSIONS"
+    fi
 fi
 
 # Paquets interdits par la politique Full AMD (qu'ils viennent de la base ou non)
@@ -140,6 +157,16 @@ else
     else
         ko "initramfs non reconstruit, éléments retirés encore présents :"
         sed 's/^/    /' <<<"$RESTES"
+    fi
+
+    # Écran de démarrage : le filigrane Bazzora doit être celui embarqué dans l'initramfs
+    FILIGRANE=usr/share/plymouth/themes/spinner/watermark.png
+    if ! grep -q "$FILIGRANE" <<<"$INITRAMFS"; then
+        attention "filigrane Plymouth absent de l'initramfs (thème non embarqué)"
+    elif dans_image bash -c "cmp -s <(lsinitrd -f $FILIGRANE /usr/lib/modules/*/initramfs.img) /$FILIGRANE"; then
+        ok "initramfs avec le filigrane Bazzora"
+    else
+        ko "initramfs : le filigrane Plymouth n'est pas celui de Bazzora"
     fi
 fi
 fin
@@ -181,7 +208,12 @@ for fichier in \
     /etc/tmpfiles.d/bazzora-thp.conf \
     /etc/profile.d/bazzora-firstrun.sh \
     /etc/profile.d/bazzora-starship.sh \
+    /etc/profile.d/bazzora-fastfetch.sh \
     /etc/fastfetch/config.jsonc \
+    /usr/share/bazzora/logo/bazzora.svg \
+    /usr/share/bazzora/logo/bazzora-nom.svg \
+    /usr/share/bazzora/logo/fastfetch.ansi \
+    /usr/share/plymouth/themes/spinner/watermark.png \
     /usr/share/backgrounds/bazzora/background.jpg \
     /usr/share/icons/Bibata-Modern-Ice/index.theme \
     /usr/share/icons/default/index.theme \
@@ -315,6 +347,16 @@ if dans_image python3 -c 'import json; json.load(open("/etc/fastfetch/config.jso
     ok "configuration Fastfetch valide"
 else
     ko "configuration Fastfetch invalide"
+fi
+
+# « fastfetch » doit utiliser la configuration Bazzora, pas celle de Bazzite (alias de bazzite-neofetch.sh)
+# Shell de connexion interactif : /etc/profile lit /etc/profile.d/*.sh comme sur le bureau
+# (le dossier personnel de root est vide dans le conteneur, sans .bashrc pour lire /etc/bashrc).
+ALIAS_FF=$(dans_image bash -lic 'alias fastfetch' 2>/dev/null || true)
+if grep -q '/etc/fastfetch/config.jsonc' <<<"$ALIAS_FF"; then
+    ok "alias fastfetch vers la configuration Bazzora"
+else
+    ko "alias fastfetch : la configuration Bazzite reste utilisée (${ALIAS_FF:-aucun alias})"
 fi
 fin
 
