@@ -141,6 +141,16 @@ else
         ko "initramfs non reconstruit, éléments retirés encore présents :"
         sed 's/^/    /' <<<"$RESTES"
     fi
+
+    # Écran de démarrage : le filigrane Bazzora doit être celui embarqué dans l'initramfs
+    FILIGRANE=usr/share/plymouth/themes/spinner/watermark.png
+    if ! grep -q "$FILIGRANE" <<<"$INITRAMFS"; then
+        attention "filigrane Plymouth absent de l'initramfs (thème non embarqué)"
+    elif dans_image bash -c "cmp -s <(lsinitrd -f $FILIGRANE /usr/lib/modules/*/initramfs.img) /$FILIGRANE"; then
+        ok "initramfs avec le filigrane Bazzora"
+    else
+        ko "initramfs : le filigrane Plymouth n'est pas celui de Bazzora"
+    fi
 fi
 fin
 
@@ -181,7 +191,11 @@ for fichier in \
     /etc/tmpfiles.d/bazzora-thp.conf \
     /etc/profile.d/bazzora-firstrun.sh \
     /etc/profile.d/bazzora-starship.sh \
+    /etc/profile.d/bazzora-fastfetch.sh \
     /etc/fastfetch/config.jsonc \
+    /usr/share/bazzora/logo/bazzora.svg \
+    /usr/share/bazzora/logo/fastfetch.ansi \
+    /usr/share/plymouth/themes/spinner/watermark.png \
     /usr/share/backgrounds/bazzora/background.jpg \
     /usr/share/icons/Bibata-Modern-Ice/index.theme \
     /usr/share/icons/default/index.theme \
@@ -315,6 +329,13 @@ if dans_image python3 -c 'import json; json.load(open("/etc/fastfetch/config.jso
     ok "configuration Fastfetch valide"
 else
     ko "configuration Fastfetch invalide"
+fi
+
+# « fastfetch » doit utiliser la configuration Bazzora, pas celle de Bazzite (alias de bazzite-neofetch.sh)
+if dans_image bash -ic 'alias fastfetch' 2>/dev/null | grep -q '/etc/fastfetch/config.jsonc'; then
+    ok "alias fastfetch vers la configuration Bazzora"
+else
+    ko "alias fastfetch : la configuration Bazzite reste utilisée"
 fi
 fin
 
