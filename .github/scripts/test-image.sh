@@ -399,6 +399,20 @@ else
     ko "logo système : $ICONE_OS (LOGO=$LOGO_OS) n'est pas le logo Bazzora"
 fi
 
+# Paramètres > À propos : gnome-control-center de Fedora est compilé avec des logos fixes
+# (/usr/share/pixmaps/fedora_logo_med.png, fedora_whitelogo_med.png pour le thème sombre) prioritaires sur LOGO=
+LOGOS_GCC=$(dans_image bash -c "grep -aohE '/usr/share/pixmaps/[A-Za-z0-9_.-]+[.](png|svg)' /usr/bin/gnome-control-center | sort -u" 2>/dev/null || true)
+if [ -z "$LOGOS_GCC" ]; then
+    attention "À propos : aucun logo fixe dans gnome-control-center (l'icône LOGO= est utilisée)"
+fi
+for logo in $LOGOS_GCC; do
+    if [ -f "files/system$logo" ] && [ "$(dans_image sha256sum "$logo" 2>/dev/null | cut -d' ' -f1)" = "$(sha256sum "files/system$logo" | cut -d' ' -f1)" ]; then
+        ok "À propos : $logo est le logo Bazzora"
+    else
+        ko "À propos : $logo n'est pas le logo Bazzora"
+    fi
+done
+
 # « fastfetch » doit utiliser la configuration Bazzora, pas celle de Bazzite (alias de bazzite-neofetch.sh)
 # Shell de connexion interactif : /etc/profile lit /etc/profile.d/*.sh comme sur le bureau
 # (le dossier personnel de root est vide dans le conteneur, sans .bashrc pour lire /etc/bashrc).
