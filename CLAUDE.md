@@ -5,30 +5,45 @@ Consignes pour Claude (et tout contributeur) qui travaille dans ce dépôt.
 ## Le projet
 
 Bazzora est une image OCI immuable, construite avec BlueBuild au-dessus de
-`ghcr.io/ublue-os/bazzite-gnome`, pour un PC fixe Full AMD (Ryzen 7 9800X3D +
-Radeon). Principe : garder tout ce que Bazzite fait bien, ajouter quelques
-outils et réglages, et ne retirer que ce qui tourne, se charge au démarrage
-ou s'affiche sans servir sur cette machine.
+`ghcr.io/ublue-os/bazzite-gnome` (tag `stable-45`, Fedora 45), pour un PC
+fixe Full AMD (Ryzen 7 9800X3D + Radeon RX 9070 XT). Principe : garder tout
+ce que Bazzite fait bien, ajouter quelques outils et réglages, et ne retirer
+que ce qui tourne, se charge au démarrage ou s'affiche sans servir sur cette
+machine.
 
 Aucun gain de performance n'est revendiqué tant qu'il n'est pas mesuré. Ne
 pas écrire « plus rapide » ou « optimisé » dans la doc ou les commits sans
 mesure à l'appui.
 
+Bazzite change souvent (depuis décembre 2026, sa base GNOME vient de
+`fedora-remix-atomic-desktops-preview`). Toute affirmation sur Bazzite se
+vérifie sur son contenu réel (dépôt `ublue-os/bazzite`, image publiée), pas
+de mémoire.
+
 ## Organisation
 
-- `recipes/recipe.yml` : la recette BlueBuild. Chaque paquet retiré est
-  commenté avec la raison du retrait. `image-version` fixe la version
-  Fedora suivie (`stable-<N>`).
-- `files/system/` : copié tel quel à la racine de l'image (`/etc`, `/usr`).
-- `files/scripts/debloat.sh` : script exécuté au build (extensions GNOME,
-  overrides glib, curseur, réglages).
+- `recipes/recipe.yml` : la recette BlueBuild. Paquets par le module `dnf`
+  (rpm-ostree refuse de tourner dans un build depuis Fedora 45). Chaque
+  paquet retiré est commenté avec la raison du retrait. `image-version` fixe
+  la version Fedora suivie (`stable-<N>`) ; la CI et l'ISO la lisent.
+- `files/system/` : copié tel quel à la racine de l'image (`/etc`, `/usr`),
+  y compris les logos (`usr/share/bazzora/logo/`, icônes et `pixmaps`
+  remplacés, filigrane Plymouth) et les surcharges systemd d'uupd.
+- `files/scripts/` : scripts exécutés au build. `debloat.sh` (extensions
+  GNOME, overrides glib, curseur, recettes ujust masquées) et
+  `os-release.sh` (nom affiché « Bazzora » dans GRUB et À propos).
 - `files/justfiles/60-bazzora.just` : les commandes `ujust` de Bazzora. La
   dernière ligne de commentaire au-dessus d'une recette sert de description.
 - `files/system/usr/libexec/bazzora/` : `doctor` (diagnostic en lecture
-  seule) et `pin-deployment` (épingle de secours).
+  seule), `pin-deployment` (épingle de secours avant chaque mise à jour),
+  `btrfs-compress` (service de compression), `update` (Python : affichage
+  de `ujust bazzora-update` au-dessus d'uupd, qui fait la vraie mise à jour).
 - `files/system/usr/share/bazzora/ujust-masked.list` : recettes ujust de
-  Bazzite masquées.
+  Bazzite masquées (attribut `[private]`, toujours appelables par leur nom).
 - `.github/workflows/build.yml` : build, tests, démarrage en VM, promotion.
+- `.github/workflows/build-iso.yml` + `disk_config/iso.toml` : l'ISO
+  (bootc-image-builder), lancée à la main depuis `main`.
+- `.github/workflows/cleanup.yml` : nettoyage hebdomadaire du registre.
 - `.github/scripts/test-image.sh` et `boot-test.sh` : les tests de l'image.
 
 ## Chaîne de publication
@@ -43,7 +58,8 @@ Toute image est d'abord publiée sous le tag `candidate`, puis :
    (même digest, donc même signature).
 
 Ne jamais contourner cet ordre : `latest` ne doit pointer que sur une image
-testée et démarrée.
+testée et démarrée. Le build tourne aussi chaque jour à 06:00 UTC, après les
+images de Bazzite.
 
 ## Vérifier un changement
 
@@ -51,15 +67,23 @@ L'image ne se construit pas en local : la vraie vérification est la CI de la
 pull request. Avant de pousser, au minimum :
 
 ```sh
-SCRIPTS="files/scripts/debloat.sh files/system/usr/libexec/bazzora/* .github/scripts/*.sh"
+SCRIPTS="files/scripts/*.sh $(grep -l '^#!.*bash' files/system/usr/libexec/bazzora/*) .github/scripts/*.sh"
 for f in $SCRIPTS; do bash -n "$f"; done      # syntaxe (bash -n ne lit qu'un fichier à la fois)
-shellcheck --severity=warning $SCRIPTS        # aucun avertissement aujourd'hui : garder ce niveau
+shellcheck --severity=warning $SCRIPTS        # voir la note ci-dessous
+python3 -m py_compile files/system/usr/libexec/bazzora/update
 yq . recipes/recipe.yml > /dev/null           # YAML valide
 just --justfile files/justfiles/60-bazzora.just --list   # justfile lisible
 ```
 
+shellcheck n'est pas lancé par la CI. Les versions récentes (0.12) signalent
+SC2337 (`grep -q` ou `grep -m` en fin de tube avec `pipefail`) à cinq
+endroits de `debloat.sh` et `test-image.sh` ; ne pas en ajouter d'autres.
+
 ## Règles
 
+- **Fusion** : jamais de fusion ni de push sur `main` sans l'accord explicite
+  d'Alexis. Branche de travail, pull request, CI verte, puis demande
+  d'accord.
 - **Retirer un paquet** : vérifier d'abord sur la base RPM de
   `bazzite-gnome` qu'il existe et qu'aucun paquet conservé n'en dépend
   (`dnf remove` emporterait ce dépendant). Ajouter un commentaire qui dit
@@ -71,15 +95,26 @@ just --justfile files/justfiles/60-bazzora.just --list   # justfile lisible
 - Un défaut déjà présent dans Bazzite n'est qu'un avertissement ; seule une
   régression introduite par Bazzora fait échouer la CI (`compare_base`).
   Garder cette logique pour tout nouveau test sensible à l'amont.
+- **Identité** : `os-release.sh` ne change que les champs d'affichage. `ID`,
+  `ID_LIKE`, `VARIANT_ID` et les URL restent ceux de Bazzite, dont ujust,
+  uupd et `image-info.json` dépendent.
 - **Chaîne d'approvisionnement** : actions GitHub épinglées par SHA (avec la
   version en commentaire), mises à jour par Dependabot. Tout téléchargement
   au build a une version figée et une empreinte SHA-256 vérifiée.
-- **Ne jamais toucher** à `cosign.pub` ni au secret `SIGNING_SECRET`.
+- **Dependabot** : ses PR échouent toujours en CI, faute d'accès au secret
+  `SIGNING_SECRET`. Reprendre le changement dans une PR normale, puis
+  fermer la sienne.
+- **ISO** : `BIB_IMAGE` est épinglé sur un digest de bootc-image-builder
+  (régression rpm el10, osbuild/image-builder#2879). Ne revenir à `latest`
+  qu'une fois la régression corrigée.
+- **Ne jamais toucher** à `cosign.pub` ni au secret `SIGNING_SECRET`, et ne
+  jamais régénérer la clé : les machines installées vérifient l'image avec
+  cette clé publique.
 - **Changer de version Fedora** : modifier `image-version` dans une PR
   dédiée et la laisser passer toute la CI.
 - **Documentation** : tout ajout, retrait ou réglage visible est reporté
   dans le README (sections Ajouts, Réglages, Retraits ou Commandes `ujust`).
-- Scripts Bash : `set -uo pipefail` (ou `-oue` au build), messages
+- Scripts Bash : `set -uo pipefail` (ou `-euo` / `-oue` au build), messages
   `✅ / ⚠️ / ❌` comme dans `doctor` et `test-image.sh`.
 
 ## Conventions
@@ -88,4 +123,4 @@ just --justfile files/justfiles/60-bazzora.just --list   # justfile lisible
 - Une branche par changement, une pull request vers `main`. Un push sur
   `main` qui ne touche que des `.md` ne lance pas de build.
 - Sujet de commit court et descriptif, à la manière de l'historique :
-  « Initramfs reconstruit : les modules retirés ne se chargent plus ».
+  « Nom affiché « Bazzora » : menu GRUB et À propos ».
