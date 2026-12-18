@@ -59,9 +59,9 @@ fin
 section "2. Commandes ujust"
 if dans_image ujust --summary >/tmp/ujust.txt 2>&1; then
     ok "le justfile ujust complet se charge (aucune recette en double)"
-    for recette in bazzora-update bazzora-doctor restore-skel setup-gsconnect manage-vscode \
+    for recette in update bazzora-update bazzora-doctor restore-skel setup-gsconnect manage-vscode \
                    toggle-amdgpu-overdrive global-fsr4 check-anticheat toggle-proton-hdr \
-                   toggle-flatpak-setup clean-bazzora setup-brew; do
+                   toggle-flatpak-setup clean-bazzora manage-claude-desktop toggle-scx; do
         if tr ' ' '\n' </tmp/ujust.txt | grep -qx "$recette"; then
             ok "recette ujust présente : $recette"
         else
@@ -114,8 +114,25 @@ ABSENTS=$(dans_image rpm -q "${GARDES[@]}" 2>&1 | grep "is not installed" || tru
 if [ -z "$ABSENTS" ]; then
     ok "les ${#GARDES[@]} paquets conservés sont présents"
 else
-    ko "paquets censés être conservés mais absents :"
-    sed 's/^/    /' <<<"$ABSENTS"
+    # Un paquet absent aussi de la base Bazzite (module noyau pas encore reconstruit pour un
+    # nouveau noyau, paquet retiré en amont) n'est pas une régression Bazzora : avertissement seulement.
+    if [ "$BASE_PULLED" != 1 ]; then
+        podman pull -q "$BASE" >/dev/null && BASE_PULLED=1
+    fi
+    REGRESSIONS=""
+    while read -r paquet; do
+        if dans_base rpm -q "$paquet" >/dev/null 2>&1; then
+            REGRESSIONS+="$paquet"$'\n'
+        else
+            attention "$paquet absent aussi de la base Bazzite : défaut amont, non bloquant"
+        fi
+    done < <(awk '{print $2}' <<<"$ABSENTS")
+    if [ -z "$REGRESSIONS" ]; then
+        ok "paquets conservés : aucun retiré par Bazzora"
+    else
+        ko "paquets censés être conservés mais retirés par Bazzora :"
+        sed '/^$/d; s/^/    /' <<<"$REGRESSIONS"
+    fi
 fi
 
 # Paquets interdits par la politique Full AMD (qu'ils viennent de la base ou non)
@@ -141,6 +158,16 @@ else
         ko "initramfs non reconstruit, éléments retirés encore présents :"
         sed 's/^/    /' <<<"$RESTES"
     fi
+
+    # Écran de démarrage : le filigrane Bazzora doit être celui embarqué dans l'initramfs
+    FILIGRANE=usr/share/plymouth/themes/spinner/watermark.png
+    if ! grep -q "$FILIGRANE" <<<"$INITRAMFS"; then
+        attention "filigrane Plymouth absent de l'initramfs (thème non embarqué)"
+    elif dans_image bash -c "cmp -s <(lsinitrd -f $FILIGRANE /usr/lib/modules/*/initramfs.img) /$FILIGRANE"; then
+        ok "initramfs avec le filigrane Bazzora"
+    else
+        ko "initramfs : le filigrane Plymouth n'est pas celui de Bazzora"
+    fi
 fi
 fin
 
@@ -148,8 +175,28 @@ fin
 section "4. Services systemd"
 etat() { dans_image systemctl is-enabled "$1" 2>/dev/null || true; }
 [ "$(etat lactd.service)" = "enabled" ] && ok "lactd.service activé" || ko "lactd.service non activé ($(etat lactd.service))"
+[ "$(etat bazzora-btrfs-compress.service)" = "enabled" ] && ok "bazzora-btrfs-compress.service activé" \
+    || ko "bazzora-btrfs-compress.service non activé ($(etat bazzora-btrfs-compress.service))"
+if dans_image systemd-analyze verify /usr/lib/systemd/system/bazzora-btrfs-compress.service >/tmp/verify.log 2>&1; then
+    ok "bazzora-btrfs-compress.service valide (systemd-analyze verify)"
+else
+    ko "bazzora-btrfs-compress.service invalide"
+    sed 's/^/    /' /tmp/verify.log | tail -20
+fi
 for unite in cockpit.socket cockpit.service; do
     [ "$(etat "$unite")" = "masked" ] && ok "$unite masqué" || ko "$unite non masqué ($(etat "$unite"))"
+done
+# Mises à jour par uupd (Bazzite) : le déploiement en cours est épinglé avant chaque passage.
+# Un service renommé en amont rendrait le complément inopérant : le test échoue alors.
+[ "$(etat uupd.timer)" = "enabled" ] && ok "uupd.timer activé (mises à jour automatiques)" || ko "uupd.timer non activé ($(etat uupd.timer))"
+for unite in uupd.service uupd-manual.service; do
+    if dans_image test -f "/usr/lib/systemd/system/$unite" \
+        && dans_image grep -qx 'ExecStartPre=-/usr/libexec/bazzora/pin-deployment' \
+            "/usr/lib/systemd/system/$unite.d/10-bazzora-pin.conf"; then
+        ok "$unite : épinglage avant mise à jour"
+    else
+        ko "$unite : épinglage absent (service introuvable ou complément non chargé)"
+    fi
 done
 fin
 
@@ -161,12 +208,20 @@ for fichier in \
     /etc/tmpfiles.d/bazzora-thp.conf \
     /etc/profile.d/bazzora-firstrun.sh \
     /etc/profile.d/bazzora-starship.sh \
+    /etc/profile.d/bazzora-fastfetch.sh \
     /etc/fastfetch/config.jsonc \
+    /usr/share/bazzora/logo/bazzora.svg \
+    /usr/share/bazzora/logo/bazzora-nom.svg \
+    /usr/share/bazzora/logo/fastfetch.ansi \
+    /usr/share/plymouth/themes/spinner/watermark.png \
     /usr/share/backgrounds/bazzora/background.jpg \
     /usr/share/icons/Bibata-Modern-Ice/index.theme \
     /usr/share/icons/default/index.theme \
     /usr/libexec/bazzora/pin-deployment \
     /usr/libexec/bazzora/doctor \
+    /usr/libexec/bazzora/btrfs-compress \
+    /usr/libexec/bazzora/update \
+    /usr/lib/systemd/system/bazzora-btrfs-compress.service \
     /usr/share/bazzora/ujust-masked.list \
     /usr/lib/tuned/profiles/throughput-performance-bazzora/tuned.conf \
     /usr/share/ublue-os/motd/tips/20-bazzora.md \
@@ -191,13 +246,34 @@ else
     ko "ppd.conf : le mode performance n'utilise pas le profil tuned Bazzora"
 fi
 
-for script in pin-deployment doctor; do
+for script in pin-deployment doctor btrfs-compress update; do
     if dans_image test -x "/usr/libexec/bazzora/$script"; then
         ok "$script exécutable"
     else
         ko "$script non exécutable"
     fi
 done
+
+# Bold Brew : lanceur de Bazzite (installe bbrew au premier lancement), plus remplacé par Bazzora
+if dans_image grep -q "bbrew-helper" /usr/share/applications/bbrew.desktop; then
+    ok "lanceur Bold Brew de Bazzite"
+else
+    ko "lanceur Bold Brew absent ou remplacé (bbrew-helper attendu)"
+fi
+
+# Signature : la politique de conteneurs connaît la clé Bazzora (installation par l'ISO en « ostree-image-signed »)
+if dans_image grep -q "ghcr.io/0xreaven/bazzora" /etc/containers/policy.json; then
+    ok "policy.json : signature Bazzora exigée"
+else
+    ko "policy.json : aucune règle pour ghcr.io/0xreaven/bazzora"
+fi
+
+# Secure Boot : l'installateur (disk_config/iso.toml) enrôle cette clé avec mokutil
+if dans_image test -s /etc/pki/akmods/certs/akmods-ublue.der && dans_image test -x /usr/bin/mokutil; then
+    ok "clé Secure Boot Universal Blue et mokutil présents (enrôlement à l'installation)"
+else
+    ko "clé /etc/pki/akmods/certs/akmods-ublue.der ou mokutil absent : l'ISO ne peut plus préparer Secure Boot"
+fi
 
 # Identité : bannière et image-info.json décrivent Bazzora
 NOM_IMAGE=$(dans_image jq -r '."image-name"' /usr/share/ublue-os/image-info.json 2>/dev/null || true)
@@ -224,10 +300,36 @@ fin
 section "6. Syntaxe des scripts et configurations"
 if dans_image bash -n /etc/profile.d/bazzora-firstrun.sh /etc/profile.d/bazzora-starship.sh \
     && dans_image bash -n /usr/libexec/bazzora/pin-deployment \
-    && dans_image bash -n /usr/libexec/bazzora/doctor; then
+    && dans_image bash -n /usr/libexec/bazzora/doctor \
+    && dans_image bash -n /usr/libexec/bazzora/btrfs-compress; then
     ok "scripts shell valides"
 else
     ko "erreur de syntaxe dans un script shell"
+fi
+
+# Affichage de « ujust bazzora-update » : relit un court journal uupd (format réel) et vérifie le résumé.
+# /usr/libexec/uupd-update doit exister : c'est lui que le script lance pour une vraie mise à jour.
+dans_image test -x /usr/libexec/uupd-update && ok "uupd-update de Bazzite présent" \
+    || ko "/usr/libexec/uupd-update absent : ujust bazzora-update ne peut plus lancer la mise à jour"
+JOURNAL_UUPD='{"level":"INFO","msg":"Updating","module":"system","status":"starting","title":"System","progress":0,"total":4,"overall":0}
+{"level":"INFO","msg":"Command output","module":"system","status":"running","output":"[1/2] Fetching ostree chunk abc (50,1 Mo)...done"}
+{"level":"INFO","msg":"Command output","module":"system","status":"running","output":"Staging deployment...done"}
+{"level":"INFO","msg":"System module has completed.","module":"system","status":"finished","exit_code":0}
+{"level":"INFO","msg":"Updating","module":"brew","status":"starting","title":"Brew","progress":1,"total":4,"overall":25}
+{"level":"INFO","msg":"Command output","module":"brew","status":"running","output":"==> Upgraded 2 outdated packages:"}
+{"level":"INFO","msg":"Brew module has completed.","module":"brew","status":"finished","exit_code":0}
+{"level":"INFO","msg":"Updating","module":"flatpak","status":"starting","title":"Flatpak","progress":2,"total":4,"overall":50}
+{"level":"INFO","msg":"Command output","module":"flatpak","status":"running","output":"Nothing to update."}
+{"level":"INFO","msg":"Flatpak module has completed.","module":"flatpak","status":"finished","exit_code":1}
+{"level":"INFO","msg":"Updates Completed Successfully"}'
+if RESUME=$(printf '%s\n' "$JOURNAL_UUPD" | podman run -i --rm --network=none "$IMAGE" \
+        /usr/libexec/bazzora/update --rejouer /dev/stdin 2>&1); then
+    ko "bazzora-update : un module en échec doit donner un code de sortie non nul"
+elif grep -q "nouvelle image téléchargée" <<<"$RESUME" && grep -q "2 paquets mis à jour" <<<"$RESUME" \
+        && grep -q "Flatpak.*échec" <<<"$RESUME"; then
+    ok "bazzora-update : résumé du journal uupd correct"
+else
+    ko "bazzora-update : résumé inattendu"; echo "$RESUME" | sed 's/^/    /'
 fi
 
 if dans_image systemd-tmpfiles --dry-run --create \
@@ -271,6 +373,63 @@ if dans_image python3 -c 'import json; json.load(open("/etc/fastfetch/config.jso
     ok "configuration Fastfetch valide"
 else
     ko "configuration Fastfetch invalide"
+fi
+
+# Écran de connexion : le logo que GDM affiche (clé logo de org.gnome.login-screen) est celui de Bazzora.
+# Le greeter lit le profil dconf « gdm » (dont /usr/share/gdm/greeter-dconf-defaults, base compilée),
+# puis les valeurs par défaut des schémas.
+LOGO_GDM=$(dans_image bash -c 'DCONF_PROFILE=gdm dconf read /org/gnome/login-screen/logo 2>/dev/null; gsettings get org.gnome.login-screen logo 2>/dev/null' | tr -d "'" | grep -m1 . || true)
+if [ -z "$LOGO_GDM" ]; then
+    ko "logo GDM : réglage introuvable (profil dconf gdm, schéma org.gnome.login-screen)"
+    dans_image bash -c 'cat /etc/dconf/profile/gdm 2>&1; grep -rlas -e gdm-logo -e login-screen /usr/share/gdm /etc/dconf /usr/share/glib-2.0/schemas 2>/dev/null' | sed 's/^/    /' | head -20
+elif [ "$(dans_image sha256sum "$LOGO_GDM" 2>/dev/null | cut -d' ' -f1)" = "$(sha256sum files/system/usr/share/pixmaps/fedora-gdm-logo.png | cut -d' ' -f1)" ]; then
+    ok "logo GDM Bazzora ($LOGO_GDM)"
+else
+    ko "logo GDM : $LOGO_GDM n'est pas le logo Bazzora"
+fi
+
+# Paramètres > À propos : l'icône nommée par LOGO= dans os-release est le cristal Bazzora
+LOGO_OS=$(dans_image bash -c '. /usr/lib/os-release; echo "${LOGO:-}"' 2>/dev/null || true)
+ICONE_OS="/usr/share/icons/hicolor/scalable/places/${LOGO_OS}.svg"
+if [ -z "$LOGO_OS" ]; then
+    ko "logo système : LOGO= absent de /usr/lib/os-release"
+elif [ "$(dans_image sha256sum "$ICONE_OS" 2>/dev/null | cut -d' ' -f1)" = "$(sha256sum files/system/usr/share/bazzora/logo/bazzora.svg | cut -d' ' -f1)" ]; then
+    ok "logo système Bazzora ($ICONE_OS)"
+else
+    ko "logo système : $ICONE_OS (LOGO=$LOGO_OS) n'est pas le logo Bazzora"
+fi
+
+# Paramètres > À propos : gnome-control-center de Fedora est compilé avec des logos fixes
+# (/usr/share/pixmaps/fedora_logo_med.png, fedora_whitelogo_med.png pour le thème sombre) prioritaires sur LOGO=
+LOGOS_GCC=$(dans_image bash -c "grep -aohE '/usr/share/pixmaps/[A-Za-z0-9_.-]+[.](png|svg)' /usr/bin/gnome-control-center | sort -u" 2>/dev/null || true)
+if [ -z "$LOGOS_GCC" ]; then
+    attention "À propos : aucun logo fixe dans gnome-control-center (l'icône LOGO= est utilisée)"
+fi
+for logo in $LOGOS_GCC; do
+    if [ -f "files/system$logo" ] && [ "$(dans_image sha256sum "$logo" 2>/dev/null | cut -d' ' -f1)" = "$(sha256sum "files/system$logo" | cut -d' ' -f1)" ]; then
+        ok "À propos : $logo est le logo Bazzora"
+    else
+        ko "À propos : $logo n'est pas le logo Bazzora"
+    fi
+done
+
+# Nom affiché (titre des entrées GRUB créées par ostree, À propos) : Bazzora ; identifiant inchangé (outils Bazzite)
+NOMS_OS=$(dans_image bash -c '. /usr/lib/os-release; echo "$NAME|$PRETTY_NAME|${BOOTLOADER_NAME:-}|$ID"' 2>/dev/null || true)
+IFS='|' read -r OS_NAME OS_PRETTY OS_BOOT OS_ID <<<"$NOMS_OS"
+if [ "$OS_NAME" = "Bazzora" ] && [[ "$OS_PRETTY" == Bazzora* ]] && [[ -z "$OS_BOOT" || "$OS_BOOT" == Bazzora* ]] && [ "$OS_ID" = "bazzite" ]; then
+    ok "os-release : nom affiché « $OS_PRETTY », ID=$OS_ID conservé"
+else
+    ko "os-release : NAME=$OS_NAME PRETTY_NAME=$OS_PRETTY BOOTLOADER_NAME=$OS_BOOT ID=$OS_ID"
+fi
+
+# « fastfetch » doit utiliser la configuration Bazzora, pas celle de Bazzite (alias de bazzite-neofetch.sh)
+# Shell de connexion interactif : /etc/profile lit /etc/profile.d/*.sh comme sur le bureau
+# (le dossier personnel de root est vide dans le conteneur, sans .bashrc pour lire /etc/bashrc).
+ALIAS_FF=$(dans_image bash -lic 'alias fastfetch' 2>/dev/null || true)
+if grep -q '/etc/fastfetch/config.jsonc' <<<"$ALIAS_FF"; then
+    ok "alias fastfetch vers la configuration Bazzora"
+else
+    ko "alias fastfetch : la configuration Bazzite reste utilisée (${ALIAS_FF:-aucun alias})"
 fi
 fin
 

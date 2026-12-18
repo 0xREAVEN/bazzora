@@ -31,7 +31,7 @@ esac
 if jq -e '.deployments[]? | select(.pinned)' <<<"$STATUS_JSON" >/dev/null; then
     ok "Déploiement de secours épinglé"
 else
-    warn "Aucun déploiement épinglé (il le sera à la prochaine « ujust bazzora-update »)"
+    warn "Aucun déploiement épinglé (il le sera à la prochaine mise à jour)"
 fi
 
 if jq -e '.deployments[0].booted == false' <<<"$STATUS_JSON" >/dev/null 2>&1; then
@@ -186,6 +186,16 @@ elif grep -q "'system.reg'" <<<"$INDEX_EXCL"; then
     ok "Indexeur de fichiers : préfixes Wine exclus"
 else
     warn "Indexeur de fichiers : préfixes Wine non exclus (« gsettings reset org.freedesktop.Tracker3.Miner.Files ignored-directories-with-content »)"
+fi
+
+# Compression btrfs : activée par bazzora-btrfs-compress.service (fstab ignoré par btrfs)
+read -r FS_TYPE FS_OPTS < <(findmnt -no FSTYPE,OPTIONS --target /var 2>/dev/null || echo "- -")
+if [ "$FS_TYPE" != btrfs ]; then
+    ok "Compression btrfs : sans objet (/var en ${FS_TYPE})"
+elif [[ ",$FS_OPTS," == *,compress* ]]; then
+    ok "Compression btrfs active sur /var ($(grep -o 'compress[^,]*' <<<"$FS_OPTS" | head -n 1))"
+else
+    warn "Compression btrfs inactive sur /var (« systemctl status bazzora-btrfs-compress »)"
 fi
 
 # / est en lecture seule (composefs) et affiche toujours 0 : l'espace utile est celui de /var

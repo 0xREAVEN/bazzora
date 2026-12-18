@@ -1,0 +1,17 @@
+[Unit]
+Description=Bazzora : compression zstd du btrfs système
+Documentation=https://github.com/0xREAVEN/bazzora
+DefaultDependencies=no
+RequiresMountsFor=/var
+After=local-fs-pre.target
+Before=local-fs.target shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/bazzora/btrfs-compress
+StandardOutput=journal+console
+
+[Install]
+WantedBy=local-fs.target

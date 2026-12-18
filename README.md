@@ -48,6 +48,14 @@ Aucun gain de performance n'est revendiqué : les réglages ci-dessous n'ont pas
 * **Bureau GNOME épuré** : seules les extensions AppIndicator (active) et GSConnect sont conservées.
 * **Bash + Starship** à la place de Fish, avec une initialisation au premier terminal
   ([bazzora-firstrun.sh](files/system/etc/profile.d/bazzora-firstrun.sh)).
+* **Logo Bazzora** (cristal de bazzite et croix de manette, palette Fedora) :
+  SVG ([logo seul](files/system/usr/share/bazzora/logo/bazzora.svg), [avec le nom](files/system/usr/share/bazzora/logo/bazzora-nom.svg)), logo de `fastfetch` (la commande utilise la configuration
+  Bazzora au lieu de celle de Bazzite, sauf si `~/.config/fastfetch/config.jsonc` existe) et filigrane de l'écran
+  de démarrage Plymouth, embarqué dans l'initramfs reconstruit, logo de l'écran de connexion GDM et logo système
+  (Paramètres › À propos et icônes `bazzite-logo` / `distributor-logo`). Les images de `/usr/share/pixmaps` que
+  Bazzite remplace (logos « Fedora » utilisés par GNOME) sont toutes remplacées par celles de Bazzora.
+* **Nom affiché « Bazzora »** (menu GRUB, À propos) : seuls `NAME`, `PRETTY_NAME` et `BOOTLOADER_NAME` d'os-release
+  changent ; `ID=bazzite` est conservé pour les outils de Bazzite ([os-release.sh](files/scripts/os-release.sh)).
 
 ## Réglages
 
@@ -59,6 +67,7 @@ Aucun gain de performance n'est revendiqué : les réglages ci-dessous n'ont pas
 | Réseau | `net.core.default_qdisc = fq` | Pacing des paquets (Fedora utilise `fq_codel`). Complète le BBR de Bazzite, qui ne concerne que le TCP. | [99-bazzora-gaming.conf](files/system/etc/sysctl.d/99-bazzora-gaming.conf) |
 | THP | `defrag = defer+madvise`, `max_ptes_none = 409` | Change la politique de défragmentation des huge pages (elles restent en mode `madvise`). | [bazzora-thp.conf](files/system/etc/tmpfiles.d/bazzora-thp.conf) |
 | Audio | PipeWire `min-quantum = 256` | Plancher anti-craquements : aucune application ne descend sous 256 échantillons (≈ 5,3 ms à 48 kHz). Le quantum par défaut reste 1024 ; ce n'est pas une baisse de latence. | [10-bazzora-gaming.conf](files/system/etc/pipewire/pipewire.conf.d/10-bazzora-gaming.conf) |
+| Compression disque | btrfs `compress=zstd:1` | L'installeur la demande dans `/etc/fstab`, mais btrfs l'ignore (la racine est montée d'abord, sans elle). Un service remonte `/var` avec la compression au démarrage ; seuls les nouveaux fichiers sont compressés. | [btrfs-compress](files/system/usr/libexec/bazzora/btrfs-compress) |
 | Souris | `accel-profile = 'flat'` | Pas d'accélération du pointeur. | [debloat.sh](files/scripts/debloat.sh) |
 | Indexeur de fichiers | préfixes Wine (`system.reg`), `drive_c`, `compatdata`, `steamapps`, `shadercache` exclus | LocalSearch n'analyse plus les exécutables Windows des jeux (boucle d'erreurs et fuite mémoire constatées avec localsearch 3.12). | [debloat.sh](files/scripts/debloat.sh) |
 
@@ -92,10 +101,12 @@ de la liste mais restent appelables par leur nom : voir [ujust-masked.list](file
 ## Commandes `ujust`
 
 ```bash
-ujust bazzora-update            # Mise à jour système, Flatpaks, Homebrew, Distrobox (épingle d'abord le déploiement actuel)
+ujust bazzora-update            # Mise à jour système, Homebrew, Flatpaks (uupd de Bazzite) : résumé en français, barre pacman
+ujust update                    # (Bazzite) La même mise à jour, journal brut en anglais ; automatique chaque nuit (uupd)
 ujust bazzora-doctor            # Diagnostic en lecture seule : image, GPU, réglages, services
 ujust toggle-amdgpu-overdrive   # Ajoute le bit overdrive (0x4000) au masque amdgpu, comme Bazzite, pour LACT
 ujust toggle-proton-hdr         # Proton Wayland + HDR pour tous les jeux, ou état HDR de chaque écran (Proton récent requis)
+ujust toggle-scx                # Ordonnanceur sched_ext (bpfland, lavd…) : essai, activation au démarrage, retour au noyau
 ujust check-anticheat           # (Bazzite) Prérequis Easy Anti-Cheat ; --set-kargs pose les arguments noyau
 ujust global-fsr4               # (Bazzite) Upgrade FSR 4 global sur RDNA 4
 ujust configure-snapshots       # (Bazzite) Snapshots snapper de /var/home
@@ -103,8 +114,9 @@ ujust toggle-flatpak-setup      # Active ou coupe l'installation automatique des
 ujust clean-bazzora             # Nettoie Flatpaks inutilisés, cache Homebrew et métadonnées rpm-ostree
 ujust restore-skel              # Copie les configurations de /etc/skel dans $HOME
 ujust setup-gsconnect           # Ouvre ou ferme les ports du pare-feu pour GSConnect
-ujust setup-brew                # Installe bbrew (interface Homebrew)
 ujust manage-vscode install     # Installe ou retire VS Code via Homebrew
+ujust manage-claude-desktop     # Claude Desktop (paquet communautaire non officiel, dépôt DNF), avec QEMU/virtiofsd pour Cowork
+ujust manage-ollama             # Ollama (Homebrew, Vulkan sur la carte graphique) et son interface Alpaca (Flatpak)
 ```
 
 ---
@@ -125,6 +137,10 @@ ujust manage-vscode install     # Installe ou retire VS Code via Homebrew
    Sous Windows : `cmd /c copy /b bazzora-latest.iso.part* bazzora-latest.iso`, puis comparer `Get-FileHash bazzora-latest.iso -Algorithm SHA256`
    au fichier `-CHECKSUM` (la vérification de la signature demande `cosign`).
 3. Copier l'ISO sur une clé [Ventoy](https://www.ventoy.net/) ou la flasher avec [BalenaEtcher](https://etcher.balena.io/), puis démarrer dessus.
+   L'installateur (Anaconda, construit par [bootc-image-builder](disk_config/iso.toml)) ne demande que le disque ;
+   compte, langue et fuseau horaire se règlent au premier démarrage.
+4. **Secure Boot activé** : au premier redémarrage, l'écran bleu MOK Manager demande d'enrôler la clé Universal Blue :
+   **Enroll MOK**, **Continue**, mot de passe `universalblue` (clavier QWERTY). À défaut : `ujust enroll-secure-boot-key`.
 
 ### Rebase depuis Bazzite ou Silverblue
 ```bash
@@ -145,7 +161,8 @@ systemctl reboot
 * **Mises à jour découpées** : l'image est reconstruite en couches stables (`build-chunked-oci`), si bien qu'une mise à jour
   ne télécharge que les couches modifiées.
 * **Retour arrière** : `rpm-ostree rollback && systemctl reboot`, ou choisir le déploiement précédent dans le menu de démarrage.
-* **Version de secours épinglée** : avant chaque mise à jour, `ujust bazzora-update` épingle le déploiement en cours.
+* **Version de secours épinglée** : avant chaque mise à jour par uupd (celle de la nuit comme `ujust bazzora-update` ou `ujust update`), le déploiement
+  en cours est épinglé ([10-bazzora-pin.conf](files/system/usr/lib/systemd/system/uupd.service.d/10-bazzora-pin.conf)).
   Une seule épingle Bazzora existe à la fois ; les épingles manuelles (`ostree admin pin`) ne sont jamais touchées.
 * **Publication testée** : chaque build est publié sous le tag `candidate`, puis vérifié en deux temps :
   - tests de fumée dans un conteneur : conformité `bootc`, chargement de `ujust`, paquets retirés et conservés, services
