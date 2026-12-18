@@ -223,7 +223,7 @@ while IFS= read -r recette; do
         continue
     fi
     # Évite un double [private] si la recette l'est déjà
-    if grep -B1 -E "^${recette}( |:)" "$fichier" | head -n1 | grep -qx '\[private\]'; then
+    if grep -qx '\[private\]' <<<"$(grep -B1 -E "^${recette}( |:)" "$fichier" | head -n1)"; then
         continue
     fi
     sed -i -E "s/^(${recette}( |:))/[private]\n\1/" "$fichier"

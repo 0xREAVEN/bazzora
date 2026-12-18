@@ -62,7 +62,7 @@ if dans_image ujust --summary >/tmp/ujust.txt 2>&1; then
     for recette in update bazzora-update bazzora-doctor restore-skel setup-gsconnect manage-vscode \
                    toggle-amdgpu-overdrive global-fsr4 check-anticheat toggle-proton-hdr \
                    toggle-flatpak-setup clean-bazzora manage-claude-desktop toggle-scx; do
-        if tr ' ' '\n' </tmp/ujust.txt | grep -qx "$recette"; then
+        if grep -qx "$recette" < <(tr ' ' '\n' </tmp/ujust.txt); then
             ok "recette ujust présente : $recette"
         else
             ko "recette ujust absente : $recette"
@@ -72,7 +72,7 @@ if dans_image ujust --summary >/tmp/ujust.txt 2>&1; then
     VISIBLES=""
     while IFS= read -r recette; do
         case "$recette" in ''|'#'*) continue ;; esac
-        tr ' ' '\n' </tmp/ujust.txt | grep -qx "$recette" && VISIBLES+="$recette "
+        grep -qx "$recette" < <(tr ' ' '\n' </tmp/ujust.txt) && VISIBLES+="$recette "
     done < <(dans_image cat /usr/share/bazzora/ujust-masked.list)
     if [ -z "$VISIBLES" ]; then
         ok "recettes Bazzite sans objet masquées"
@@ -362,7 +362,7 @@ done
 # Indexeur LocalSearch : préfixes Wine et bibliothèques de jeux exclus
 for cle in "ignored-directories-with-content system.reg" "ignored-directories compatdata"; do
     read -r nom attendu <<<"$cle"
-    if lire org.freedesktop.Tracker3.Miner.Files "$nom" | grep -q "'$attendu'"; then
+    if grep -q "'$attendu'" <<<"$(lire org.freedesktop.Tracker3.Miner.Files "$nom")"; then
         ok "indexeur : $nom contient $attendu"
     else
         ko "indexeur : $nom ne contient pas $attendu"
@@ -378,7 +378,7 @@ fi
 # Écran de connexion : le logo que GDM affiche (clé logo de org.gnome.login-screen) est celui de Bazzora.
 # Le greeter lit le profil dconf « gdm » (dont /usr/share/gdm/greeter-dconf-defaults, base compilée),
 # puis les valeurs par défaut des schémas.
-LOGO_GDM=$(dans_image bash -c 'DCONF_PROFILE=gdm dconf read /org/gnome/login-screen/logo 2>/dev/null; gsettings get org.gnome.login-screen logo 2>/dev/null' | tr -d "'" | grep -m1 . || true)
+LOGO_GDM=$(grep -m1 . < <(dans_image bash -c 'DCONF_PROFILE=gdm dconf read /org/gnome/login-screen/logo 2>/dev/null; gsettings get org.gnome.login-screen logo 2>/dev/null' | tr -d "'") || true)
 if [ -z "$LOGO_GDM" ]; then
     ko "logo GDM : réglage introuvable (profil dconf gdm, schéma org.gnome.login-screen)"
     dans_image bash -c 'cat /etc/dconf/profile/gdm 2>&1; grep -rlas -e gdm-logo -e login-screen /usr/share/gdm /etc/dconf /usr/share/glib-2.0/schemas 2>/dev/null' | sed 's/^/    /' | head -20
