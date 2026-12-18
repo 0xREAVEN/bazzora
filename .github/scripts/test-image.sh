@@ -61,13 +61,29 @@ if dans_image ujust --summary >/tmp/ujust.txt 2>&1; then
     ok "le justfile ujust complet se charge (aucune recette en double)"
     for recette in update bazzora-update bazzora-doctor restore-skel setup-gsconnect manage-vscode \
                    toggle-amdgpu-overdrive global-fsr4 check-anticheat toggle-proton-hdr \
-                   toggle-flatpak-setup clean-bazzora manage-claude-desktop toggle-scx; do
+                   toggle-flatpak-setup clean-bazzora manage-claude-desktop manage-ollama toggle-scx; do
         if grep -qx "$recette" < <(tr ' ' '\n' </tmp/ujust.txt); then
             ok "recette ujust présente : $recette"
         else
             ko "recette ujust absente : $recette"
         fi
     done
+    # Recettes de Bazzora : toutes rangées dans la catégorie [bazzora] de « ujust »
+    # (le just de l'image lit 60-bazzora.just du dépôt et le décrit en JSON)
+    if JSON=$(podman run --rm -i --network=none "$IMAGE" \
+            sh -c 'cat >/tmp/bazzora.just && just --justfile /tmp/bazzora.just --dump --dump-format json' \
+            <files/justfiles/60-bazzora.just 2>/dev/null) \
+       && HORS=$(jq -r '.recipes[] | select(.private | not)
+                 | select([.attributes[]? | objects | .group? // empty] | index("bazzora") | not)
+                 | .name' <<<"$JSON"); then
+        if [ -z "$HORS" ]; then
+            ok "recettes Bazzora regroupées dans [bazzora] ($(jq '.recipes | length' <<<"$JSON") recettes)"
+        else
+            ko "recettes Bazzora hors de la catégorie [bazzora] : $(tr '\n' ' ' <<<"$HORS")"
+        fi
+    else
+        attention "catégorie [bazzora] non vérifiée (just ou jq n'a pas pu lire 60-bazzora.just)"
+    fi
     # Recettes Bazzite masquées ([private]) : absentes de la liste
     VISIBLES=""
     while IFS= read -r recette; do

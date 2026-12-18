@@ -7,17 +7,17 @@
 # « bazzora-update » ne fait que l'afficher autrement que « ujust update » : résumé en français, barre pacman.
 
 # Tout mettre à jour maintenant (système, Homebrew, Flatpak) avec un résumé en français et une barre de progression
-[group("system")]
+[group("bazzora")]
 bazzora-update:
     /usr/libexec/bazzora/update
 
 # Diagnostic en lecture seule : image, GPU AMD, réglages gaming, noyau et services
-[group("system")]
+[group("bazzora")]
 bazzora-doctor:
     /usr/libexec/bazzora/doctor
 
 # Ouverture et fermeture des ports pour GSConnect
-[group("system")]
+[group("bazzora")]
 setup-gsconnect:
     #!/usr/bin/bash
     set -euo pipefail
@@ -40,7 +40,7 @@ setup-gsconnect:
     esac
 
 # Restaure les configurations du système (/etc/skel), Bash et le terminal Ptyxis
-[group("system")]
+[group("bazzora")]
 restore-skel:
     #!/usr/bin/bash
     set -euo pipefail
@@ -82,7 +82,7 @@ restore-skel:
     echo -e "🎉 \033[32mBash et Starship sont configurés ! Fermez et rouvrez votre terminal pour appliquer.\033[0m"
 
 # Activer ou désactiver l'installation automatique des Flatpaks au démarrage (pour éviter le spam de notifications). Options: status | enable | disable
-[group("system")]
+[group("bazzora")]
 toggle-flatpak-setup ACTION="":
     #!/usr/bin/bash
     source /usr/lib/ujust/ujust.sh
@@ -145,7 +145,7 @@ toggle-flatpak-setup ACTION="":
     esac
 
 # Nettoie les résidus Flatpak, Homebrew et le cache rpm-ostree
-[group("system")]
+[group("bazzora")]
 clean-bazzora:
     #!/usr/bin/bash
     set -euo pipefail
@@ -166,7 +166,7 @@ clean-bazzora:
 # FSR 4 global (RDNA 4) : fourni par Bazzite, « ujust global-fsr4 » (alias toggle-global-fsr4).
 
 # Active/Désactive le HDR et Wayland natif sous Proton (sans Gamescope) ou affiche l'état HDR des écrans
-[group("gaming")]
+[group("bazzora")]
 toggle-proton-hdr:
     #!/usr/bin/bash
     set -euo pipefail
@@ -205,7 +205,7 @@ toggle-proton-hdr:
     esac
 
 # Débloque ou verrouille l'overdrive AMD GPU (ppfeaturemask) pour LACT / CoreCtrl
-[group("gaming")]
+[group("bazzora")]
 toggle-amdgpu-overdrive:
     #!/usr/bin/bash
     source /usr/lib/ujust/ujust.sh
@@ -260,7 +260,7 @@ toggle-amdgpu-overdrive:
     esac
 
 # Ordonnanceur de processus sched_ext (bpfland, lavd…) : essayer, garder au démarrage ou désactiver. Options : enable | try | disable | status | help, puis l'ordonnanceur et le mode (ex. « ujust toggle-scx enable bpfland gaming »)
-[group("gaming")]
+[group("bazzora")]
 toggle-scx ACTION="" SCHED="" MODE="":
     #!/usr/bin/bash
     set -eo pipefail
@@ -455,7 +455,7 @@ toggle-scx ACTION="" SCHED="" MODE="":
 # ==================================================
 
 # Claude Desktop (paquet communautaire, non officiel) depuis le dépôt DNF de aaddrick/claude-desktop-debian. Options : install | uninstall | status
-[group("apps")]
+[group("bazzora")]
 manage-claude-desktop ACTION="":
     #!/usr/bin/bash
     set -eo pipefail
@@ -618,7 +618,7 @@ manage-claude-desktop ACTION="":
     esac
 
 # Ollama (Homebrew, moteur Vulkan sur la carte graphique) avec l'interface Alpaca (Flatpak). Options : install | uninstall | status
-[group("apps")]
+[group("bazzora")]
 manage-ollama ACTION="":
     #!/usr/bin/bash
     set -eo pipefail
@@ -762,7 +762,7 @@ manage-ollama ACTION="":
 # Bold Brew (interface Homebrew) : lanceur de Bazzite, qui installe bbrew au premier lancement.
 
 # Gérer Visual Studio Code (usage: ujust manage-vscode install/uninstall)
-[group("brew")]
+[group("bazzora")]
 manage-vscode action="install":
     #!/usr/bin/bash
     set -euo pipefail

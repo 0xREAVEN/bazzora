@@ -34,6 +34,7 @@ de mémoire.
   `os-release.sh` (nom affiché « Bazzora » dans GRUB et À propos).
 - `files/justfiles/60-bazzora.just` : les commandes `ujust` de Bazzora. La
   dernière ligne de commentaire au-dessus d'une recette sert de description.
+  Toute recette va dans `[group("bazzora")]` (vérifié par `test-image.sh`).
 - `files/system/usr/libexec/bazzora/` : `doctor` (diagnostic en lecture
   seule), `pin-deployment` (épingle de secours avant chaque mise à jour),
   `btrfs-compress` (service de compression), `update` (Python : affichage
