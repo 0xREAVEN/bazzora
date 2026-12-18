@@ -100,6 +100,9 @@ de la liste mais restent appelables par leur nom : voir [ujust-masked.list](file
 
 ## Commandes `ujust`
 
+Toutes les commandes ajoutées par Bazzora sont rangées dans la catégorie `[bazzora]` de `ujust` ;
+les autres (marquées « Bazzite » ci-dessous) restent dans leurs catégories d'origine.
+
 ```bash
 ujust bazzora-update            # Mise à jour système, Homebrew, Flatpaks (uupd de Bazzite) : résumé en français, barre pacman
 ujust update                    # (Bazzite) La même mise à jour, journal brut en anglais ; automatique chaque nuit (uupd)
