@@ -75,9 +75,10 @@ yq . recipes/recipe.yml > /dev/null           # YAML valide
 just --justfile files/justfiles/60-bazzora.just --list   # justfile lisible
 ```
 
-shellcheck n'est pas lancé par la CI. Les versions récentes (0.12) signalent
-SC2337 (`grep -q` ou `grep -m` en fin de tube avec `pipefail`) à cinq
-endroits de `debloat.sh` et `test-image.sh` ; ne pas en ajouter d'autres.
+shellcheck n'est pas lancé par la CI ; la commande ci-dessus doit rester
+sans avertissement (version 0.12). En particulier, avec `pipefail`, pas de
+`grep -q` ni `grep -m` en fin de tube (SC2337) : lui passer l'entrée par
+`< <(commande)` ou `<<<"$(commande)"`.
 
 ## Règles
 
