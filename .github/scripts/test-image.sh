@@ -226,6 +226,10 @@ for fichier in \
     /etc/profile.d/bazzora-starship.sh \
     /etc/profile.d/bazzora-fastfetch.sh \
     /etc/fastfetch/config.jsonc \
+    /etc/pipewire/pipewire.conf.d/10-bazzora-gaming.conf \
+    /etc/skel/.config/starship.toml \
+    /etc/skel/.config/MangoHud/MangoHud.conf \
+    /etc/skel/.config/scopebuddy/scb.conf \
     /usr/share/bazzora/logo/bazzora.svg \
     /usr/share/bazzora/logo/bazzora-nom.svg \
     /usr/share/bazzora/logo/fastfetch.ansi \
@@ -269,6 +273,13 @@ for script in pin-deployment doctor btrfs-compress update; do
         ko "$script non exécutable"
     fi
 done
+
+# Raccourci « Mises à jour système » : celui de Bazzora, pas celui de Bazzite
+if dans_image grep -q "ujust bazzora-update" /usr/share/applications/system-update.desktop; then
+    ok "raccourci « Mises à jour système » vers ujust bazzora-update"
+else
+    ko "raccourci « Mises à jour système » absent ou remplacé (ujust bazzora-update attendu)"
+fi
 
 # Bold Brew : lanceur de Bazzite (installe bbrew au premier lancement), plus remplacé par Bazzora
 if dans_image grep -q "bbrew-helper" /usr/share/applications/bbrew.desktop; then
@@ -384,6 +395,12 @@ for cle in "ignored-directories-with-content system.reg" "ignored-directories co
         ko "indexeur : $nom ne contient pas $attendu"
     fi
 done
+
+if dans_image python3 -c 'import tomllib; tomllib.load(open("/etc/skel/.config/starship.toml", "rb"))' 2>/dev/null; then
+    ok "configuration Starship valide"
+else
+    ko "configuration Starship invalide"
+fi
 
 if dans_image python3 -c 'import json; json.load(open("/etc/fastfetch/config.jsonc"))' 2>/dev/null; then
     ok "configuration Fastfetch valide"
