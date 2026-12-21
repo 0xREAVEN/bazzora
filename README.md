@@ -1,8 +1,13 @@
 <div align="center">
 
-# Bazzora
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="files/system/usr/share/bazzora/logo/bazzora-nom.svg">
+    <img src=".github/images/bazzora-nom-clair.svg" alt="Bazzora" width="440">
+  </picture>
+</h1>
 
-**Mon image Bazzite-GNOME personnelle, pour un PC fixe Full AMD (Ryzen 7 9800X3D + Radeon).**
+**Mon image Bazzite-GNOME personnelle, pour un PC fixe Full AMD (Ryzen 7 9800X3D + Radeon RX 9070 XT).**
 
 [![BlueBuild Build](https://github.com/0xREAVEN/bazzora/actions/workflows/build.yml/badge.svg)](https://github.com/0xREAVEN/bazzora/actions/workflows/build.yml)
 ![Base](https://img.shields.io/badge/Base-Bazzite--GNOME-purple?logo=linux)
@@ -31,7 +36,9 @@ Aucun gain de performance n'est revendiqué : les réglages ci-dessous n'ont pas
 * Module `ntsync` chargé au démarrage (Proton-GE active NTSYNC de lui-même), profils d'énergie tuned (`balanced` / `performance`).
 * Watchdogs actifs (récupération après un blocage complet) : `ujust configure-watchdog` pour les désactiver.
 * Délai de 20 s avant la fenêtre *« L'application ne répond pas »*.
-* Upgrade FSR 4 global pour les Radeon RDNA 4 : `ujust global-fsr4`.
+* Upgrade FSR 4 global pour les Radeon RDNA 4 : `ujust global-fsr4`. La commande utilise une DLL tirée du pilote Windows d'AMD,
+  à télécharger soi-même.
+* Ordonnanceurs sched_ext (`scx-scheds`, `scx-tools`) installés mais inactifs : `ujust toggle-scx` pour les essayer.
 * Police Fira Code et symboles Nerd Fonts (paquet `nerd-fonts`, repli fontconfig) : utilisés par le terminal et le prompt Starship.
 * Raccourcis `Ctrl+Alt+T` (Ptyxis) et `Ctrl+Maj+Échap` (Mission Center).
 * Easy Anti-Cheat Linux v2 (Fortnite) : `ujust check-anticheat` vérifie le PC, `ujust check-anticheat --set-kargs` pose les
@@ -45,15 +52,21 @@ Aucun gain de performance n'est revendiqué : les réglages ci-dessous n'ont pas
 * **Curseur Bibata Modern Ice** (version figée, empreinte SHA-256 vérifiée au build), thème sombre `adw-gtk3-dark`, icônes Papirus-Dark.
 * **Flatpaks installés au premier démarrage** : applications GNOME de base, Firefox, Mission Center, Flatseal, Warehouse,
   Gear Lever, Extension Manager, Refine, Heroic, Faugus Launcher, ProtonPlus, GOverlay (liste dans [recipe.yml](recipes/recipe.yml)).
-* **Bureau GNOME épuré** : seules les extensions AppIndicator (active) et GSConnect sont conservées.
+* **Bureau GNOME épuré** : seules les extensions AppIndicator (active) et GSConnect sont conservées. Dock réduit à Firefox, Steam,
+  Ptyxis et Fichiers, fenêtres centrées à l'ouverture, coin actif désactivé, police Noto Sans.
+* **Fond d'écran Bazzora** (5120 × 2160), seul proposé dans Paramètres › Apparence.
 * **Bash + Starship** à la place de Fish, avec une initialisation au premier terminal
   ([bazzora-firstrun.sh](files/system/etc/profile.d/bazzora-firstrun.sh)).
-* **Logo Bazzora** (cristal de bazzite et croix de manette, palette Fedora) :
-  SVG ([logo seul](files/system/usr/share/bazzora/logo/bazzora.svg), [avec le nom](files/system/usr/share/bazzora/logo/bazzora-nom.svg)), logo de `fastfetch` (la commande utilise la configuration
-  Bazzora au lieu de celle de Bazzite, sauf si `~/.config/fastfetch/config.jsonc` existe) et filigrane de l'écran
-  de démarrage Plymouth, embarqué dans l'initramfs reconstruit, logo de l'écran de connexion GDM et logo système
-  (Paramètres › À propos et icônes `bazzite-logo` / `distributor-logo`). Les images de `/usr/share/pixmaps` que
-  Bazzite remplace (logos « Fedora » utilisés par GNOME) sont toutes remplacées par celles de Bazzora.
+* **Configurations de départ** pour Starship, MangoHud et ScopeBuddy ([skel](files/system/etc/skel/.config)), copiées dans `~/.config`
+  sans écraser les fichiers existants.
+* **Bannière d'accueil du terminal** avec les commandes utiles et une astuce ; `ujust toggle-user-motd` la masque.
+* **Raccourci « Mises à jour système »** dans les applications : il lance `ujust bazzora-update`.
+* **Logo Bazzora** (cristal de bazzite et croix de manette, palette Fedora), en SVG :
+  [logo seul](files/system/usr/share/bazzora/logo/bazzora.svg), [avec le nom](files/system/usr/share/bazzora/logo/bazzora-nom.svg),
+  [avec le nom, pour fond clair](.github/images/bazzora-nom-clair.svg) (README seulement). Il remplace celui de Bazzite :
+  - au démarrage (filigrane Plymouth, embarqué dans l'initramfs reconstruit) et sur l'écran de connexion GDM ;
+  - dans Paramètres › À propos, les icônes `bazzite-logo` / `distributor-logo` et les images de `/usr/share/pixmaps` ;
+  - dans `fastfetch`, qui utilise la configuration Bazzora sauf si `~/.config/fastfetch/config.jsonc` existe.
 * **Nom affiché « Bazzora »** (menu GRUB, À propos) : seuls `NAME`, `PRETTY_NAME` et `BOOTLOADER_NAME` d'os-release
   changent ; `ID=bazzite` est conservé pour les outils de Bazzite ([os-release.sh](files/scripts/os-release.sh)).
 
@@ -62,9 +75,10 @@ Aucun gain de performance n'est revendiqué : les réglages ci-dessous n'ont pas
 | Réglage | Valeur | Ce que ça fait | Fichier |
 | :--- | :--- | :--- | :--- |
 | Cache de shaders Mesa | `MESA_SHADER_CACHE_MAX_SIZE=50G` | Garde les shaders compilés au-delà de la limite Mesa par défaut (1 Go). Peut occuper jusqu'à 50 Go dans `~/.cache`. | [10-amd-gaming.conf](files/system/etc/environment.d/10-amd-gaming.conf) |
-| Swap | `vm.swappiness = 100` | Utilise davantage le swap ZRAM de Bazzite (60 par défaut dans le noyau). | [99-bazzora-gaming.conf](files/system/etc/sysctl.d/99-bazzora-gaming.conf) |
+| Swap | `vm.swappiness = 100`, `vm.page-cluster = 0` | Utilise davantage le swap ZRAM de Bazzite (60 par défaut dans le noyau) et le relit page par page, sans lecture anticipée. | [99-bazzora-gaming.conf](files/system/etc/sysctl.d/99-bazzora-gaming.conf) |
+| Cache de fichiers | `vm.vfs_cache_pressure = 50` | Garde plus longtemps en mémoire les informations sur les fichiers et dossiers (100 par défaut). | [99-bazzora-gaming.conf](files/system/etc/sysctl.d/99-bazzora-gaming.conf) |
 | Écritures disque | `dirty_bytes` 256 Mo / 64 Mo, écriture toutes les 15 s | Écrit les données par plus petits lots. Également appliqué en mode « performance » via un profil tuned dédié. | idem + [throughput-performance-bazzora](files/system/usr/lib/tuned/profiles/throughput-performance-bazzora/tuned.conf) |
-| Réseau | `net.core.default_qdisc = fq` | Pacing des paquets (Fedora utilise `fq_codel`). Complète le BBR de Bazzite, qui ne concerne que le TCP. | [99-bazzora-gaming.conf](files/system/etc/sysctl.d/99-bazzora-gaming.conf) |
+| Réseau | `net.core.default_qdisc = fq`, `netdev_max_backlog = 4096` | Pacing des paquets (Fedora utilise `fq_codel`), en complément du BBR de Bazzite, qui ne concerne que le TCP. File d'attente de réception plus longue (1000 par défaut). | [99-bazzora-gaming.conf](files/system/etc/sysctl.d/99-bazzora-gaming.conf) |
 | THP | `defrag = defer+madvise`, `max_ptes_none = 409` | Change la politique de défragmentation des huge pages (elles restent en mode `madvise`). | [bazzora-thp.conf](files/system/etc/tmpfiles.d/bazzora-thp.conf) |
 | Audio | PipeWire `min-quantum = 256` | Plancher anti-craquements : aucune application ne descend sous 256 échantillons (≈ 5,3 ms à 48 kHz). Le quantum par défaut reste 1024 ; ce n'est pas une baisse de latence. | [10-bazzora-gaming.conf](files/system/etc/pipewire/pipewire.conf.d/10-bazzora-gaming.conf) |
 | Compression disque | btrfs `compress=zstd:1` | L'installeur la demande dans `/etc/fstab`, mais btrfs l'ignore (la racine est montée d'abord, sans elle). Un service remonte `/var` avec la compression au démarrage ; seuls les nouveaux fichiers sont compressés. | [btrfs-compress](files/system/usr/libexec/bazzora/btrfs-compress) |
@@ -73,7 +87,8 @@ Aucun gain de performance n'est revendiqué : les réglages ci-dessous n'ont pas
 
 ## Retraits
 
-Liste complète et commentée dans [recipe.yml](recipes/recipe.yml) : 88 paquets, environ 880 Mo sur une image de 8,1 Go (Fedora 45).
+Liste complète et commentée dans [recipe.yml](recipes/recipe.yml) : 88 paquets, environ 885 Mio une fois installés
+(relevé dans le build du 21 décembre 2026, Fedora 45).
 
 * **Retirés parce qu'ils tournent ou se chargent au démarrage** : Waydroid, agents de machines virtuelles
   (QEMU, Spice, VMware, VirtualBox, Hyper-V), `intel-lpmd`, modules System76, adaptateur GameCube (`gcadapter_oc`), Looking Glass (`kvmfr`).
@@ -85,7 +100,7 @@ Liste complète et commentée dans [recipe.yml](recipes/recipe.yml) : 88 paquets
   et outils génériques restent (rsync, wget2, dnsmasq, D-Bus, Qt, icônes Breeze). Le nettoyage automatique de dnf
   (`auto-remove`) reste désactivé : il emporterait aussi des paquets utilisés sans dépendance déclarée, comme `dbus-broker`.
 * **Retirés car inutiles ici** : accessibilité (Orca, braille, synthèse vocale), OpenRazer.
-* **Volontairement conservés** : pilotes de volants (Fanatec, Thrustmaster, Logitech), Wi-Fi Broadcom,
+* **Volontairement conservés** : pilotes de volants (Thrustmaster, Logitech, et Fanatec quand Bazzite le fournit), Wi-Fi Broadcom,
   DisplayLink, `ds-inhibit` (manettes PlayStation), cardwire (gestion de l'iGPU du 9800X3D), snapper, bees et
   btrfs-assistant (inactifs tant que `ujust configure-snapshots` / `configure-beesd` ne les activent pas),
   outils Framework, CEC, lecteur d'empreintes. Cockpit est installé mais ses services sont masqués.
@@ -111,7 +126,7 @@ ujust toggle-amdgpu-overdrive   # Ajoute le bit overdrive (0x4000) au masque amd
 ujust toggle-proton-hdr         # Proton Wayland + HDR pour tous les jeux, ou état HDR de chaque écran (Proton récent requis)
 ujust toggle-scx                # Ordonnanceur sched_ext (bpfland, lavd…) : essai, activation au démarrage, retour au noyau
 ujust check-anticheat           # (Bazzite) Prérequis Easy Anti-Cheat ; --set-kargs pose les arguments noyau
-ujust global-fsr4               # (Bazzite) Upgrade FSR 4 global sur RDNA 4
+ujust global-fsr4               # (Bazzite) Upgrade FSR 4 global sur RDNA 4 (pilote Windows d'AMD à télécharger)
 ujust configure-snapshots       # (Bazzite) Snapshots snapper de /var/home
 ujust toggle-flatpak-setup      # Active ou coupe l'installation automatique des Flatpaks au démarrage
 ujust clean-bazzora             # Nettoie Flatpaks inutilisés, cache Homebrew et métadonnées rpm-ostree
@@ -127,6 +142,10 @@ ujust manage-ollama             # Ollama (Homebrew, Vulkan sur la carte graphiqu
 ## Installation
 
 ### ISO
+L'ISO est reconstruite à la main, pas à chaque mise à jour de l'image : sa date figure sur la page des Releases. Le système installé
+se met ensuite à jour normalement. L'ISO du 4 novembre 2026 vient de l'ancien installateur : ses écrans peuvent différer
+de l'étape 3, et la clé Secure Boot (étape 4) s'enrôle après coup avec `ujust enroll-secure-boot-key`.
+
 1. Télécharger depuis les [Releases](https://github.com/0xREAVEN/bazzora/releases) les parties `bazzora-latest.iso.part*`,
    la somme de contrôle `bazzora-latest.iso-CHECKSUM` et sa signature `bazzora-latest.iso-CHECKSUM.sigstore.json`.
 2. Reconstituer et vérifier (Linux) :

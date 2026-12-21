@@ -46,6 +46,8 @@ de mémoire.
   (bootc-image-builder), lancée à la main depuis `main`.
 - `.github/workflows/cleanup.yml` : nettoyage hebdomadaire du registre.
 - `.github/scripts/test-image.sh` et `boot-test.sh` : les tests de l'image.
+- `.github/images/` : images du README absentes de l'image système (logo pour
+  fond clair ; pour fond sombre, le README prend `usr/share/bazzora/logo/`).
 
 ## Chaîne de publication
 
