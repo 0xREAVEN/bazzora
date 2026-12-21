@@ -191,10 +191,12 @@ systemctl reboot
     (LACT, Cockpit masqué), fichiers de configuration, schémas GSettings, signature Cosign
     ([test-image.sh](.github/scripts/test-image.sh)) ;
   - démarrage réel : installation par `bootc install to-disk` sur un disque virtuel, puis démarrage dans QEMU/KVM
-    jusqu'à l'invite de connexion ([boot-test.sh](.github/scripts/boot-test.sh)). Sans GPU AMD : le pilote graphique
-    et les jeux ne sont pas testés.
+    jusqu'à l'invite de connexion et à une session graphique GNOME stable
+    ([boot-test.sh](.github/scripts/boot-test.sh)). Sans GPU AMD : le pilote graphique et les jeux ne sont pas testés.
 
   L'image ne devient `latest` que si les deux passent ([build.yml](.github/workflows/build.yml)).
+* **Image bloquée signalée** : un build de `main` raté ouvre une issue, refermée au premier build réussi.
+  `ujust bazzora-doctor` avertit aussi quand l'image du PC a plus de 3 jours, et dit si une plus récente est publiée.
 * **Signature** : `cosign verify --key cosign.pub ghcr.io/0xreaven/bazzora` pour l'image ; la somme de contrôle de l'ISO
   est signée avec la même clé (voir Installation).
 * **Chaîne de build** : les actions GitHub sont épinglées par empreinte (SHA) et mises à jour par Dependabot ; un workflow

@@ -56,9 +56,12 @@ Toute image est d'abord publiée sous le tag `candidate`, puis :
 1. `test` : tests de fumée dans un conteneur (`test-image.sh`) : bootc,
    ujust, paquets, services, fichiers, schémas GSettings, signature Cosign ;
 2. `boot` : `bootc install to-disk` sur un disque virtuel, puis démarrage
-   QEMU/KVM jusqu'à l'invite de connexion ;
+   QEMU/KVM jusqu'à l'invite de connexion et à une session graphique GNOME
+   stable (unité de test passée par QEMU, rien n'est ajouté à l'image) ;
 3. `promote` : sur `main` uniquement, la candidate validée devient `latest`
-   (même digest, donc même signature).
+   (même digest, donc même signature) ;
+4. `alerte` : sur `main`, un échec ouvre une issue, refermée au premier build
+   réussi.
 
 Ne jamais contourner cet ordre : `latest` ne doit pointer que sur une image
 testée et démarrée. Le build tourne aussi chaque jour à 06:00 UTC, après les
