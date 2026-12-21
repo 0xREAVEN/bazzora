@@ -768,6 +768,8 @@ manage-vscode action="install":
     set -euo pipefail
     if [ "{{action}}" == "install" ]; then
         echo "--- Installation de VS Code via Homebrew ---"
+        # Homebrew refuse les dépôts tiers non approuvés : même séquence que les recettes de Bazzite
+        brew trust ublue-os/tap
         brew tap ublue-os/tap
         brew install --cask visual-studio-code-linux
         echo "✅ VS Code installé !"

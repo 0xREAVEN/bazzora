@@ -9,8 +9,8 @@ if [ -n "${BASH_VERSION:-}" ] && [[ $- == *i* ]] && [ -t 0 ]; then
 
         # Déploiement des configurations depuis /etc/skel sans écraser l'existant
         cp --update=none /etc/skel/.config/starship.toml "$HOME/.config/" 2>/dev/null || true
-        cp -r --update=none /etc/skel/.config/MangoHud "$HOME/.config/" 2>/dev/null || true
-        cp -r --update=none /etc/skel/.config/scopebuddy "$HOME/.config/" 2>/dev/null || true
+        cp -R --update=none /etc/skel/.config/MangoHud "$HOME/.config/" 2>/dev/null || true
+        cp -R --update=none /etc/skel/.config/scopebuddy "$HOME/.config/" 2>/dev/null || true
 
         if command -v gsettings >/dev/null 2>&1; then
             # Ptyxis : retour au shell de connexion (supprime l'ancienne commande /usr/bin/fish)

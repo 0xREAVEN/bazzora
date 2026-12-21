@@ -180,7 +180,9 @@ fi
 # Indexeur de fichiers GNOME : les préfixes Wine doivent rester exclus (fuite mémoire de localsearch 3.12)
 INDEX_REC=$(gsettings get org.freedesktop.Tracker3.Miner.Files index-recursive-directories 2>/dev/null || true)
 INDEX_EXCL=$(gsettings get org.freedesktop.Tracker3.Miner.Files ignored-directories-with-content 2>/dev/null || true)
-if grep -q "'\$HOME'" <<<"$INDEX_REC"; then
+# Le dossier personnel entier peut être la valeur par défaut de l'image : seul un choix de l'utilisateur est signalé
+INDEX_DEFAUT=$(GSETTINGS_BACKEND=memory gsettings get org.freedesktop.Tracker3.Miner.Files index-recursive-directories 2>/dev/null || true)
+if [ "$INDEX_REC" != "$INDEX_DEFAUT" ] && grep -q "'\$HOME'" <<<"$INDEX_REC"; then
     warn "L'indexeur parcourt tout le dossier personnel (« gsettings reset org.freedesktop.Tracker3.Miner.Files index-recursive-directories »)"
 elif grep -q "'system.reg'" <<<"$INDEX_EXCL"; then
     ok "Indexeur de fichiers : préfixes Wine exclus"

@@ -305,8 +305,8 @@ if dans_image grep -q "ptyxis --new-window" /etc/dconf/db/distro.d/00-bazzite-de
 else
     ko "raccourcis clavier absents de /etc/dconf/db/distro.d/00-bazzite-desktop-silverblue-global"
 fi
-if dans_image test -e /usr/share/ublue-os/motd/tips/20-bazzite.md; then
-    ko "astuces Bazzite (Lutris, Waydroid) encore présentes"
+if [ -n "$(dans_image bash -c 'ls /usr/share/ublue-os/motd/tips/{20-bazzite,30-gnome}.md 2>/dev/null')" ]; then
+    ko "astuces Bazzite sur des éléments retirés (Lutris, Waydroid, Compiz, Hot Edge) encore présentes"
 else
     ok "astuces de la bannière adaptées à Bazzora"
 fi
@@ -314,10 +314,10 @@ fin
 
 # -----------------------------------------------------------------------------
 section "6. Syntaxe des scripts et configurations"
-if dans_image bash -n /etc/profile.d/bazzora-firstrun.sh /etc/profile.d/bazzora-starship.sh \
-    && dans_image bash -n /usr/libexec/bazzora/pin-deployment \
-    && dans_image bash -n /usr/libexec/bazzora/doctor \
-    && dans_image bash -n /usr/libexec/bazzora/btrfs-compress; then
+# bash -n ne lit que son premier argument : un appel par fichier
+if dans_image bash -c 'r=0; for f in "$@"; do bash -n "$f" || r=1; done; exit $r' _ \
+        /etc/profile.d/bazzora-{firstrun,starship,fastfetch}.sh \
+        /usr/libexec/bazzora/{pin-deployment,doctor,btrfs-compress}; then
     ok "scripts shell valides"
 else
     ko "erreur de syntaxe dans un script shell"

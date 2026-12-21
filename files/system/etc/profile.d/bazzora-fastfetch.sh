@@ -7,7 +7,8 @@ if [ -n "${BASH_VERSION:-}" ] && [[ $- == *i* ]]; then
     if [ ! -f "${XDG_CONFIG_HOME:-$HOME/.config}/fastfetch/config.jsonc" ]; then
         alias fastfetch='/usr/bin/fastfetch -c /etc/fastfetch/config.jsonc'
         alias neofetch='/usr/bin/fastfetch -c /etc/fastfetch/config.jsonc'
+        alias neowofetch='/usr/bin/fastfetch -c /etc/fastfetch/config.jsonc'
     else
-        unalias fastfetch neofetch 2>/dev/null || true
+        unalias fastfetch neofetch neowofetch 2>/dev/null || true
     fi
 fi

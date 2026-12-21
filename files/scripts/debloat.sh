@@ -139,7 +139,7 @@ name='Gaming Utilities'
 translate=false
 
 [org/gnome/desktop/app-folders/folders/Utilities]
-apps=['system-update.desktop', 'tuned-gui.desktop', 'btop.desktop', 'com.github.tchx84.Flatseal.desktop', 'io.github.flattool.Warehouse.desktop', 'it.mijorus.gearlever.desktop', 'com.mattjakeman.ExtensionManager.desktop', 'org.gnome.tweaks.desktop', 'io.github.fastrizwaan.WineZGUI.desktop', 'setroubleshoot.desktop', 'org.rncbc.qsynth.desktop', 'de.leopoldluley.Clapgrep.desktop', 'org.virt_manager.virt-manager.desktop', 'io.github.flattool.Ignition.desktop', 'firewall-config.desktop', 'org.freedesktop.MalcontentControl.desktop', 'page.tesk.Refine.desktop', 'bbrew.desktop', 'org.gnome.Firmware.desktop', 'gparted.desktop', 'io.github.ilya_zlobintsev.LACT.desktop']
+apps=['system-update.desktop', 'tuned-gui.desktop', 'btop.desktop', 'nvtop.desktop', 'btrfs-assistant.desktop', 'com.github.tchx84.Flatseal.desktop', 'io.github.flattool.Warehouse.desktop', 'it.mijorus.gearlever.desktop', 'com.mattjakeman.ExtensionManager.desktop', 'org.gnome.tweaks.desktop', 'io.github.fastrizwaan.WineZGUI.desktop', 'setroubleshoot.desktop', 'org.rncbc.qsynth.desktop', 'de.leopoldluley.Clapgrep.desktop', 'org.virt_manager.virt-manager.desktop', 'io.github.flattool.Ignition.desktop', 'firewall-config.desktop', 'org.freedesktop.MalcontentControl.desktop', 'page.tesk.Refine.desktop', 'bbrew.desktop', 'org.gnome.Firmware.desktop', 'gparted.desktop', 'io.github.ilya_zlobintsev.LACT.desktop']
 categories=['X-GNOME-Utilities']
 name='X-GNOME-Utilities.directory'
 translate=true
@@ -170,8 +170,9 @@ rm -rf /usr/share/ublue-os/dconfs/desktop-silverblue/* 2>/dev/null || true
 
 echo "4. Nettoyage de l'autostart et des alias de shell..."
 rm -f /etc/skel/.config/autostart/bazzite-portal.desktop
-# Astuces de la bannière : celles de Bazzite citent Lutris et Waydroid (retirés) ; remplacées par 20-bazzora.md
-rm -f /usr/share/ublue-os/motd/tips/20-bazzite.md
+# Astuces de la bannière : celles de Bazzite citent Lutris et Waydroid (20-bazzite.md), les effets Compiz et
+# l'extension Hot Edge (30-gnome.md), tous retirés de l'image ; remplacées par 20-bazzora.md
+rm -f /usr/share/ublue-os/motd/tips/20-bazzite.md /usr/share/ublue-os/motd/tips/30-gnome.md
 
 # Bash reste le shell par défaut des nouveaux utilisateurs (Fish est retiré de l'image)
 sed -i 's|^SHELL=.*|SHELL=/bin/bash|' /etc/default/useradd 2>/dev/null || true
