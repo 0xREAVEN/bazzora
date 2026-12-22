@@ -226,6 +226,10 @@ for fichier in \
     /etc/profile.d/bazzora-starship.sh \
     /etc/profile.d/bazzora-fastfetch.sh \
     /etc/fastfetch/config.jsonc \
+    /etc/pipewire/pipewire.conf.d/10-bazzora-gaming.conf \
+    /etc/skel/.config/starship.toml \
+    /etc/skel/.config/MangoHud/MangoHud.conf \
+    /etc/skel/.config/scopebuddy/scb.conf \
     /usr/share/bazzora/logo/bazzora.svg \
     /usr/share/bazzora/logo/bazzora-nom.svg \
     /usr/share/bazzora/logo/fastfetch.ansi \
@@ -270,6 +274,13 @@ for script in pin-deployment doctor btrfs-compress update; do
     fi
 done
 
+# Raccourci « Mises à jour système » : celui de Bazzora, pas celui de Bazzite
+if dans_image grep -q "ujust bazzora-update" /usr/share/applications/system-update.desktop; then
+    ok "raccourci « Mises à jour système » vers ujust bazzora-update"
+else
+    ko "raccourci « Mises à jour système » absent ou remplacé (ujust bazzora-update attendu)"
+fi
+
 # Bold Brew : lanceur de Bazzite (installe bbrew au premier lancement), plus remplacé par Bazzora
 if dans_image grep -q "bbrew-helper" /usr/share/applications/bbrew.desktop; then
     ok "lanceur Bold Brew de Bazzite"
@@ -305,8 +316,8 @@ if dans_image grep -q "ptyxis --new-window" /etc/dconf/db/distro.d/00-bazzite-de
 else
     ko "raccourcis clavier absents de /etc/dconf/db/distro.d/00-bazzite-desktop-silverblue-global"
 fi
-if dans_image test -e /usr/share/ublue-os/motd/tips/20-bazzite.md; then
-    ko "astuces Bazzite (Lutris, Waydroid) encore présentes"
+if [ -n "$(dans_image bash -c 'ls /usr/share/ublue-os/motd/tips/{20-bazzite,30-gnome}.md 2>/dev/null')" ]; then
+    ko "astuces Bazzite sur des éléments retirés (Lutris, Waydroid, Compiz, Hot Edge) encore présentes"
 else
     ok "astuces de la bannière adaptées à Bazzora"
 fi
@@ -314,10 +325,10 @@ fin
 
 # -----------------------------------------------------------------------------
 section "6. Syntaxe des scripts et configurations"
-if dans_image bash -n /etc/profile.d/bazzora-firstrun.sh /etc/profile.d/bazzora-starship.sh \
-    && dans_image bash -n /usr/libexec/bazzora/pin-deployment \
-    && dans_image bash -n /usr/libexec/bazzora/doctor \
-    && dans_image bash -n /usr/libexec/bazzora/btrfs-compress; then
+# bash -n ne lit que son premier argument : un appel par fichier
+if dans_image bash -c 'r=0; for f in "$@"; do bash -n "$f" || r=1; done; exit $r' _ \
+        /etc/profile.d/bazzora-{firstrun,starship,fastfetch}.sh \
+        /usr/libexec/bazzora/{pin-deployment,doctor,btrfs-compress}; then
     ok "scripts shell valides"
 else
     ko "erreur de syntaxe dans un script shell"
@@ -384,6 +395,12 @@ for cle in "ignored-directories-with-content system.reg" "ignored-directories co
         ko "indexeur : $nom ne contient pas $attendu"
     fi
 done
+
+if dans_image python3 -c 'import tomllib; tomllib.load(open("/etc/skel/.config/starship.toml", "rb"))' 2>/dev/null; then
+    ok "configuration Starship valide"
+else
+    ko "configuration Starship invalide"
+fi
 
 if dans_image python3 -c 'import json; json.load(open("/etc/fastfetch/config.jsonc"))' 2>/dev/null; then
     ok "configuration Fastfetch valide"

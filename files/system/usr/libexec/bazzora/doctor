@@ -28,6 +28,27 @@ case "$REF" in
     *) ko "Le système ne suit pas Bazzora : $REF" ;;
 esac
 
+# Âge de l'image la plus récente présente sur le PC (démarrée ou en attente). « latest » est reconstruite
+# chaque jour : au-delà de 3 jours, le registre dit si c'est le PC ou la publication qui est en retard.
+AGE_MAX=3
+DATE_IMAGE=$(jq -r '.deployments[0].timestamp // empty' <<<"$STATUS_JSON")
+if [ -n "$DATE_IMAGE" ]; then
+    AGE=$(( ($(date +%s) - DATE_IMAGE) / 86400 ))
+    if [ "$AGE" -le "$AGE_MAX" ]; then
+        ok "Image récente (construite le $(date -d "@$DATE_IMAGE" '+%d/%m/%Y'))"
+    else
+        LOCAL=$(jq -r '.deployments[0]."container-image-reference-digest" // empty' <<<"$STATUS_JSON")
+        PUBLIE=$(timeout 20 skopeo inspect --no-tags --format '{{.Digest}}' docker://ghcr.io/0xreaven/bazzora:latest 2>/dev/null || true)
+        if [ -z "$PUBLIE" ] || [ -z "$LOCAL" ]; then
+            warn "Image vieille de $AGE jours (registre injoignable : impossible de dire si une plus récente existe)"
+        elif [ "$PUBLIE" = "$LOCAL" ]; then
+            warn "Image vieille de $AGE jours et aucune plus récente publiée : les builds sont bloqués (https://github.com/0xREAVEN/bazzora/actions)"
+        else
+            warn "Image vieille de $AGE jours, une plus récente est publiée : « ujust bazzora-update »"
+        fi
+    fi
+fi
+
 if jq -e '.deployments[]? | select(.pinned)' <<<"$STATUS_JSON" >/dev/null; then
     ok "Déploiement de secours épinglé"
 else
@@ -180,7 +201,9 @@ fi
 # Indexeur de fichiers GNOME : les préfixes Wine doivent rester exclus (fuite mémoire de localsearch 3.12)
 INDEX_REC=$(gsettings get org.freedesktop.Tracker3.Miner.Files index-recursive-directories 2>/dev/null || true)
 INDEX_EXCL=$(gsettings get org.freedesktop.Tracker3.Miner.Files ignored-directories-with-content 2>/dev/null || true)
-if grep -q "'\$HOME'" <<<"$INDEX_REC"; then
+# Le dossier personnel entier peut être la valeur par défaut de l'image : seul un choix de l'utilisateur est signalé
+INDEX_DEFAUT=$(GSETTINGS_BACKEND=memory gsettings get org.freedesktop.Tracker3.Miner.Files index-recursive-directories 2>/dev/null || true)
+if [ "$INDEX_REC" != "$INDEX_DEFAUT" ] && grep -q "'\$HOME'" <<<"$INDEX_REC"; then
     warn "L'indexeur parcourt tout le dossier personnel (« gsettings reset org.freedesktop.Tracker3.Miner.Files index-recursive-directories »)"
 elif grep -q "'system.reg'" <<<"$INDEX_EXCL"; then
     ok "Indexeur de fichiers : préfixes Wine exclus"

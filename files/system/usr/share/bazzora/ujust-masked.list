@@ -9,8 +9,12 @@ add-updater-to-steam
 # --- Paquet retiré par le debloat (OpenRazer) ---
 install-openrazer
 
+# --- Règle udev retirée avec le paquet jupiter-sd-mounting-btrfs (la recette n'agit plus sur rien) ---
+steamos-automount
+
 # --- Matériel non AMD ---
 toggle-nvk
+global-dlss
 toggle-i915-sleep-fix
 
 # --- TV HDMI-CEC / HTPC en mode Gaming ---
