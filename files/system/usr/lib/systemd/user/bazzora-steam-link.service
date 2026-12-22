@@ -1,0 +1,14 @@
+# Livré désactivé : « ujust toggle-steam-link enable » l'active pour l'utilisateur.
+[Unit]
+Description=Bazzora : bascule sur l'écran 16/9 pendant un stream Steam Link
+PartOf=graphical-session.target
+After=graphical-session.target pipewire-pulse.service
+
+[Service]
+EnvironmentFile=-%E/bazzora/steam-link.conf
+ExecStart=/usr/libexec/bazzora/steam-link suivre
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target

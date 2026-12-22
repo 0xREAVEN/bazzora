@@ -1,0 +1,303 @@
+#!/usr/bin/python3
+# =============================================================================
+# Bazzora — bascule sur l'écran 16/9 pendant un stream Steam Link / Remote Play
+#
+# Quand Steam commence à streamer, il crée une sortie audio virtuelle nommée
+# « steam-streaming-playback », retirée à la fin de la session. Ce script la
+# surveille (pactl subscribe : aucun sondage périodique), passe le bureau GNOME
+# sur l'écran 16/9, puis remet la disposition d'origine.
+#
+# La disposition est changée par l'interface D-Bus de Mutter, en mode
+# « temporaire » : monitors.xml n'est jamais modifié, une déconnexion ou un
+# redémarrage suffit donc à retrouver la configuration habituelle.
+#
+# Usage : steam-link suivre | essai [secondes] | etat
+#   suivre  surveille les streams (lancé par bazzora-steam-link.service)
+#   essai   bascule tout de suite, puis revient (10 s par défaut)
+#   etat    écrans vus par GNOME, écran choisi, stream en cours ou non
+#
+# Variables (fichier ~/.config/bazzora/steam-link.conf, voir « ujust toggle-steam-link ») :
+#   STEAM_LINK_MODE   seul (défaut) : les autres écrans s'éteignent
+#                     principal : ils restent allumés, seul l'écran principal change
+#   STEAM_LINK_ECRAN  connecteur (DP-3) ou modèle (MAG27CQ) ; vide = écran 16/9 détecté
+# =============================================================================
+import json
+import os
+import select
+import signal
+import subprocess
+import sys
+import time
+
+from gi.repository import Gio, GLib
+
+SORTIE_STREAM = "steam-streaming-playback"
+DELAI_RETOUR = 5  # secondes sans stream avant de revenir (coupure réseau, reconnexion)
+MODE = os.environ.get("STEAM_LINK_MODE") or "seul"
+ECRAN = os.environ.get("STEAM_LINK_ECRAN") or ""
+ETAT = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}",
+                    "bazzora-steam-link.json")
+MUTTER = "org.gnome.Mutter.DisplayConfig"
+TEMPORAIRE = 1  # méthode ApplyMonitorsConfig : 0 vérifier, 1 temporaire, 2 permanent
+# Réglages d'écran à renvoyer à Mutter : absents, ils reviendraient par défaut (HDR coupé)
+REGLAGES = {"color-mode": "u", "rgb-range": "u"}
+
+
+class Erreur(Exception):
+    pass
+
+
+def dire(message):
+    print(message, flush=True)
+
+
+# --- Écrans (Mutter) ---------------------------------------------------------
+
+def appeler(methode, parametres=None):
+    try:
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        return bus.call_sync(MUTTER, "/org/gnome/Mutter/DisplayConfig", MUTTER, methode,
+                             parametres, None, Gio.DBusCallFlags.NO_AUTO_START, 10000, None)
+    except GLib.Error as e:
+        raise Erreur(f"GNOME (Mutter) : {e.message}") from e
+
+
+def lire_ecrans():
+    """Numéro de série, écrans par connecteur, disposition actuelle et propriétés globales."""
+    serie, moniteurs, logiques, proprietes = appeler("GetCurrentState").unpack()
+    ecrans = {}
+    for (connecteur, _marque, modele, _serie), modes, props in moniteurs:
+        actuel = next((m for m in modes if m[6].get("is-current")), None)
+        prefere = next((m for m in modes if m[6].get("is-preferred")), modes[0] if modes else None)
+        ecrans[connecteur] = {
+            "modele": modele,
+            "actif": actuel is not None,
+            "mode": actuel or prefere,
+            "reglages": {c: props[c] for c in REGLAGES if c in props},
+        }
+        if props.get("is-underscanning"):
+            ecrans[connecteur]["reglages"]["underscanning"] = True
+    disposition = []
+    for x, y, echelle, rotation, principal, membres, _props in logiques:
+        disposition.append([x, y, echelle, rotation, principal, [
+            [m[0], ecrans[m[0]]["mode"][0], ecrans[m[0]]["reglages"]] for m in membres]])
+    return serie, ecrans, disposition, proprietes
+
+
+def appliquer(serie, disposition, proprietes):
+    logiques = [
+        (x, y, echelle, rotation, principal, [
+            (connecteur, mode, {c: GLib.Variant(REGLAGES.get(c, "b"), v) for c, v in reglages.items()})
+            for connecteur, mode, reglages in membres])
+        for x, y, echelle, rotation, principal, membres in disposition]
+    globales = {}
+    if proprietes.get("supports-changing-layout-mode") and "layout-mode" in proprietes:
+        globales["layout-mode"] = GLib.Variant("u", proprietes["layout-mode"])
+    appeler("ApplyMonitorsConfig", GLib.Variant(
+        "(uua(iiduba(ssa{sv}))a{sv})", (serie, TEMPORAIRE, logiques, globales)))
+
+
+def est_16_9(ecran):
+    if not ecran["mode"]:
+        return False
+    _id, largeur, hauteur = ecran["mode"][:3]
+    return abs(largeur / hauteur - 16 / 9) < 0.02
+
+
+def choisir_ecran(ecrans):
+    if ECRAN:
+        for connecteur, ecran in ecrans.items():
+            if ECRAN.lower() in (connecteur.lower(), ecran["modele"].lower()):
+                return connecteur
+        # Nom de modèle complet variable selon l'EDID (« MSI MAG27CQ ») : recherche partielle
+        for connecteur, ecran in ecrans.items():
+            if ECRAN.lower() in ecran["modele"].lower():
+                return connecteur
+        raise Erreur(f"écran « {ECRAN} » non branché")
+    candidats = [c for c, e in ecrans.items() if est_16_9(e)]
+    if not candidats:
+        raise Erreur("aucun écran 16/9 branché")
+    # Un écran déjà allumé d'abord, puis le plus défini
+    return max(candidats, key=lambda c: (ecrans[c]["actif"], ecrans[c]["mode"][1] * ecrans[c]["mode"][2]))
+
+
+def disposition_stream(cible, ecrans, disposition):
+    actuelle = next((l for l in disposition if any(m[0] == cible for m in l[5])), None)
+    if MODE == "principal":
+        if actuelle is None:
+            raise Erreur(f"{cible} est éteint : allumez-le dans Paramètres › Écrans, ou utilisez le mode « seul »")
+        return [[*l[:4], l is actuelle, l[5]] for l in disposition]
+    ecran = ecrans[cible]
+    echelle, rotation = (actuelle[2], actuelle[3]) if actuelle else (ecran["mode"][4], 0)
+    return [[0, 0, echelle, rotation, True, [[cible, ecran["mode"][0], ecran["reglages"]]]]]
+
+
+def resume(disposition):
+    """Ce qui distingue deux dispositions : écrans allumés et écran principal."""
+    return sorted([sorted(m[0] for m in l[5]), bool(l[4])] for l in disposition)
+
+
+def basculer():
+    if os.path.exists(ETAT):
+        return  # déjà basculé (service relancé pendant un stream)
+    serie, ecrans, disposition, proprietes = lire_ecrans()
+    cible = choisir_ecran(ecrans)
+    nouvelle = disposition_stream(cible, ecrans, disposition)
+    if resume(nouvelle) == resume(disposition):
+        dire(f"{cible} est déjà l'écran utilisé : rien à changer")
+        return
+    # Enregistré avant de basculer : un plantage entre les deux reste réparable
+    with open(ETAT, "w", encoding="utf-8") as f:
+        json.dump({"avant": disposition, "pendant": nouvelle}, f)
+    try:
+        appliquer(serie, nouvelle, proprietes)
+    except Erreur:
+        os.unlink(ETAT)
+        raise
+    dire(f"Bureau basculé sur {ecrans[cible]['modele']} ({cible}), mode {MODE}")
+
+
+def restaurer():
+    try:
+        with open(ETAT, encoding="utf-8") as f:
+            etat = json.load(f)
+    except FileNotFoundError:
+        return
+    except ValueError:
+        os.unlink(ETAT)
+        return
+    serie, _ecrans, disposition, proprietes = lire_ecrans()
+    if resume(disposition) != resume(etat["pendant"]):
+        dire("Disposition modifiée pendant le stream : laissée telle quelle")
+    else:
+        appliquer(serie, etat["avant"], proprietes)
+        dire("Disposition d'origine rétablie")
+    os.unlink(ETAT)
+
+
+# --- Stream (sortie audio virtuelle de Steam) --------------------------------
+
+def pactl(*arguments):
+    return ["env", "LC_ALL=C", "pactl", *arguments]
+
+
+def stream_en_cours():
+    """True ou False ; None si le serveur audio ne répond pas."""
+    try:
+        sortie = subprocess.run(pactl("list", "short", "sinks"), capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if sortie.returncode != 0:
+        return None
+    return any(SORTIE_STREAM in ligne.split("\t")[1:2] for ligne in sortie.stdout.splitlines())
+
+
+def tenter(action):
+    try:
+        action()
+        return True
+    except (Erreur, OSError) as e:
+        dire(f"⚠️ {e}")
+        return False
+
+
+def suivre():
+    bascule = False    # stream pris en compte
+    fin_prevue = None  # heure du retour à la disposition d'origine
+    abonnement = None
+    try:
+        dire(f"En attente d'un stream Steam (mode {MODE}, écran {ECRAN or '16/9 détecté'})")
+        while True:
+            if abonnement is None:
+                abonnement = subprocess.Popen(pactl("subscribe"), stdout=subprocess.PIPE,
+                                              stderr=subprocess.DEVNULL)
+                # État relu après l'abonnement : rien n'est manqué entre les deux
+                verifier = True
+            if verifier:
+                en_cours = stream_en_cours()
+                if en_cours:
+                    fin_prevue = None
+                    if not bascule:
+                        dire("Stream Steam détecté")
+                        tenter(basculer)
+                        bascule = True
+                elif en_cours is False and fin_prevue is None and (bascule or os.path.exists(ETAT)):
+                    fin_prevue = time.monotonic() + DELAI_RETOUR
+            if fin_prevue is not None and time.monotonic() >= fin_prevue:
+                dire("Stream terminé")
+                tenter(restaurer)
+                bascule, fin_prevue = False, None
+
+            attente = None if fin_prevue is None else max(0, fin_prevue - time.monotonic())
+            verifier = False
+            if select.select([abonnement.stdout], [], [], attente)[0]:
+                evenements = os.read(abonnement.stdout.fileno(), 65536)
+                if not evenements:  # PipeWire arrêté ou relancé
+                    abonnement.wait()
+                    abonnement = None
+                    time.sleep(2)
+                    continue
+                # « on sink # » et pas « on sink-input # » (chaque son joué)
+                verifier = b" on sink #" in evenements
+    finally:
+        if abonnement is not None:
+            abonnement.terminate()
+        if bascule:
+            tenter(restaurer)
+
+
+# --- Commandes ----------------------------------------------------------------
+
+def essai(secondes):
+    if stream_en_cours() or os.path.exists(ETAT):
+        raise Erreur("un stream est en cours : essai annulé")
+    try:
+        basculer()
+        dire(f"Retour dans {secondes} s…")
+        time.sleep(secondes)
+    finally:
+        restaurer()
+
+
+def etat():
+    _serie, ecrans, disposition, _proprietes = lire_ecrans()
+    principal = {m[0] for l in disposition if l[4] for m in l[5]}
+    for connecteur, ecran in sorted(ecrans.items()):
+        mode = ecran["mode"]
+        details = [f"{mode[1]}x{mode[2]}" if mode else "aucun mode"]
+        details.append("allumé" if ecran["actif"] else "éteint")
+        if connecteur in principal:
+            details.append("principal")
+        if ecran["reglages"].get("color-mode") == 1:
+            details.append("HDR")
+        dire(f"  {connecteur} : {ecran['modele']} ({', '.join(details)})")
+    dire(f"Écran du stream : {choisir_ecran(ecrans)} (mode {MODE})")
+    dire("Stream Steam    : " + {True: "en cours", False: "aucun", None: "inconnu (pactl ne répond pas)"}[stream_en_cours()])
+
+
+def main():
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    commande = sys.argv[1] if len(sys.argv) > 1 else ""
+    if MODE not in ("seul", "principal"):
+        raise Erreur(f"STEAM_LINK_MODE inconnu : « {MODE} » (seul ou principal)")
+    if commande == "suivre":
+        suivre()
+    elif commande == "essai":
+        secondes = sys.argv[2] if len(sys.argv) > 2 else "10"
+        if not secondes.isdigit():
+            raise Erreur(f"durée invalide : « {secondes} »")
+        essai(int(secondes))
+    elif commande == "etat":
+        etat()
+    else:
+        raise Erreur("usage : steam-link suivre | essai [secondes] | etat")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Erreur as e:
+        print(f"❌ {e}", file=sys.stderr)
+        sys.exit(1)
+    except KeyboardInterrupt:
+        sys.exit(130)

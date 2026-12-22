@@ -61,7 +61,8 @@ if dans_image ujust --summary >/tmp/ujust.txt 2>&1; then
     ok "le justfile ujust complet se charge (aucune recette en double)"
     for recette in update bazzora-update bazzora-doctor restore-skel setup-gsconnect manage-vscode \
                    toggle-amdgpu-overdrive global-fsr4 check-anticheat toggle-proton-hdr \
-                   toggle-flatpak-setup clean-bazzora manage-claude-desktop manage-ollama toggle-scx; do
+                   toggle-flatpak-setup clean-bazzora manage-claude-desktop manage-ollama toggle-scx \
+                   toggle-steam-link; do
         if grep -qx "$recette" < <(tr ' ' '\n' </tmp/ujust.txt); then
             ok "recette ujust présente : $recette"
         else
@@ -199,6 +200,16 @@ else
     ko "bazzora-btrfs-compress.service invalide"
     sed 's/^/    /' /tmp/verify.log | tail -20
 fi
+# Bascule d'écran Steam Link : service utilisateur livré désactivé (ujust toggle-steam-link)
+if dans_image systemd-analyze --user verify /usr/lib/systemd/user/bazzora-steam-link.service >/tmp/verify.log 2>&1; then
+    ok "bazzora-steam-link.service valide (systemd-analyze --user verify)"
+else
+    ko "bazzora-steam-link.service invalide"
+    sed 's/^/    /' /tmp/verify.log | tail -20
+fi
+ETAT_SL=$(dans_image systemctl --global is-enabled bazzora-steam-link.service 2>/dev/null || true)
+[ "$ETAT_SL" = "disabled" ] && ok "bazzora-steam-link.service désactivé par défaut" \
+    || ko "bazzora-steam-link.service : « ${ETAT_SL:-introuvable} » (disabled attendu)"
 for unite in cockpit.socket cockpit.service; do
     [ "$(etat "$unite")" = "masked" ] && ok "$unite masqué" || ko "$unite non masqué ($(etat "$unite"))"
 done
@@ -241,6 +252,8 @@ for fichier in \
     /usr/libexec/bazzora/doctor \
     /usr/libexec/bazzora/btrfs-compress \
     /usr/libexec/bazzora/update \
+    /usr/libexec/bazzora/steam-link \
+    /usr/lib/systemd/user/bazzora-steam-link.service \
     /usr/lib/systemd/system/bazzora-btrfs-compress.service \
     /usr/share/bazzora/ujust-masked.list \
     /usr/lib/tuned/profiles/throughput-performance-bazzora/tuned.conf \
@@ -266,7 +279,7 @@ else
     ko "ppd.conf : le mode performance n'utilise pas le profil tuned Bazzora"
 fi
 
-for script in pin-deployment doctor btrfs-compress update; do
+for script in pin-deployment doctor btrfs-compress update steam-link; do
     if dans_image test -x "/usr/libexec/bazzora/$script"; then
         ok "$script exécutable"
     else
@@ -357,6 +370,16 @@ elif grep -q "nouvelle image téléchargée" <<<"$RESUME" && grep -q "2 paquets 
     ok "bazzora-update : résumé du journal uupd correct"
 else
     ko "bazzora-update : résumé inattendu"; echo "$RESUME" | sed 's/^/    /'
+fi
+
+# Bascule d'écran Steam Link : pactl et PyGObject présents. Sans session GNOME, le script doit
+# s'arrêter sur son propre message d'erreur, pas sur une exception Python.
+SORTIE_SL=$(dans_image bash -c 'command -v pactl && dbus-run-session /usr/libexec/bazzora/steam-link etat' 2>&1 || true)
+if grep -q '^/.*pactl' <<<"$SORTIE_SL" && grep -q '❌ GNOME (Mutter)' <<<"$SORTIE_SL"; then
+    ok "steam-link : dépendances présentes (pactl, PyGObject)"
+else
+    ko "steam-link : pactl ou PyGObject absent, ou erreur inattendue"
+    sed 's/^/    /' <<<"$SORTIE_SL" | tail -20
 fi
 
 if dans_image systemd-tmpfiles --dry-run --create \
