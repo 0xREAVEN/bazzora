@@ -201,7 +201,8 @@ else
     sed 's/^/    /' /tmp/verify.log | tail -20
 fi
 # Bascule d'écran Steam Link : service utilisateur livré désactivé (ujust toggle-steam-link)
-if dans_image systemd-analyze --user verify /usr/lib/systemd/user/bazzora-steam-link.service >/tmp/verify.log 2>&1; then
+# (le mode --user exige XDG_RUNTIME_DIR, absent d'un conteneur)
+if dans_image env XDG_RUNTIME_DIR=/tmp systemd-analyze --user verify /usr/lib/systemd/user/bazzora-steam-link.service >/tmp/verify.log 2>&1; then
     ok "bazzora-steam-link.service valide (systemd-analyze --user verify)"
 else
     ko "bazzora-steam-link.service invalide"
