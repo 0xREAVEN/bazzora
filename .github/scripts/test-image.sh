@@ -161,6 +161,33 @@ else
     sed 's/^/    /' <<<"$INTERDITS"
 fi
 
+# Dépôts COPR de la recette : utiles au build seulement (repos.cleanup). Laissés actifs, chaque mise à
+# jour d'un PC avec des paquets superposés les interrogerait.
+mapfile -t COPRS < <(yq -r '.modules[] | select(.type == "dnf") | .repos.copr[]' "$RECIPE")
+COPR_ACTIFS=$(dans_image bash -c '
+    for copr in "$@"; do
+        for f in /etc/yum.repos.d/*.repo; do
+            grep -qiF "[copr:copr.fedorainfracloud.org:${copr/\//:}]" "$f" 2>/dev/null \
+                && grep -qE "^enabled[[:space:]]*=[[:space:]]*1" "$f" && echo "$copr ($f)"
+        done
+    done' _ "${COPRS[@]}" || true)
+if [ -z "$COPR_ACTIFS" ]; then
+    ok "les ${#COPRS[@]} dépôts COPR de la recette sont désactivés dans l'image"
+else
+    ko "dépôts COPR encore activés dans l'image :"
+    sed 's/^/    /' <<<"$COPR_ACTIFS"
+fi
+
+# Accompagnement de Waydroid livré par Bazzite hors du paquet (retiré par debloat.sh). Un fichier
+# apparu en amont sous un nouveau nom n'est pas une régression Bazzora : avertissement seulement.
+RESTES_WAYDROID=$(dans_image bash -c 'ls -d /usr/bin/waydroid-* /usr/libexec/waydroid-* /etc/default/waydroid-* /usr/share/applications/Waydroid /usr/share/polkit-1/*/*waydroid* 2>/dev/null || true')
+if [ -z "$RESTES_WAYDROID" ]; then
+    ok "aucun reste de Waydroid (lanceur, scripts, règles polkit)"
+else
+    attention "restes de Waydroid à ajouter à debloat.sh :"
+    sed 's/^/    /' <<<"$RESTES_WAYDROID"
+fi
+
 # Initramfs reconstruit : les modules noyau et règles de chargement retirés n'y sont plus
 INITRAMFS=$(dans_image bash -c 'lsinitrd /usr/lib/modules/*/initramfs.img' 2>&1 || true)
 if ! grep -q "systemd-modules-load" <<<"$INITRAMFS"; then
@@ -236,6 +263,8 @@ for fichier in \
     /etc/profile.d/bazzora-starship.sh \
     /etc/profile.d/bazzora-fastfetch.sh \
     /etc/fastfetch/config.jsonc \
+    /etc/gtk-3.0/settings.ini \
+    /etc/gtk-4.0/settings.ini \
     /etc/pipewire/pipewire.conf.d/10-bazzora-gaming.conf \
     /etc/skel/.config/starship.toml \
     /etc/skel/.config/MangoHud/MangoHud.conf \
@@ -261,6 +290,7 @@ for fichier in \
     /usr/share/bazzora/ujust-masked.list \
     /usr/lib/tuned/profiles/throughput-performance-bazzora/tuned.conf \
     /usr/share/ublue-os/motd/tips/20-bazzora.md \
+    /usr/share/ublue-os/icons/update.svg \
     /usr/share/fonts/fira-code/FiraCode-Regular.ttf \
     /usr/share/fonts/nerd-fonts/SymbolsNerdFont-Regular.ttf \
     /etc/fonts/conf.d/10-nerd-font-symbols.conf; do
@@ -469,6 +499,14 @@ elif [ "$(dans_image sha256sum "$ICONE_OS" 2>/dev/null | cut -d' ' -f1)" = "$(sh
     ok "logo système Bazzora ($ICONE_OS)"
 else
     ko "logo système : $ICONE_OS (LOGO=$LOGO_OS) n'est pas le logo Bazzora"
+fi
+
+# Icônes PNG du logo (toutes les tailles que Bazzite remplace) : celles de Bazzora
+ICONES_PNG=(files/system/usr/share/icons/hicolor/*/bazzite-logo-icon.png)
+if [ "$(dans_image sha256sum "${ICONES_PNG[@]#files/system}" 2>/dev/null | cut -d' ' -f1)" = "$(sha256sum "${ICONES_PNG[@]}" | cut -d' ' -f1)" ]; then
+    ok "icônes PNG du logo : les ${#ICONES_PNG[@]} tailles sont celles de Bazzora"
+else
+    ko "icônes PNG du logo : au moins une taille n'est pas celle de Bazzora"
 fi
 
 # Paramètres > À propos : gnome-control-center de Fedora est compilé avec des logos fixes

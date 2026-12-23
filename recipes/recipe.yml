@@ -18,10 +18,14 @@ modules:
       - source: system
         destination: /
 
-  # 2. Paquets RPM : ajout de Starship, LACT, GParted, Papirus ; retrait ciblé
+  # 2. Paquets RPM : ajout de Starship, LACT, GParted, Papirus, gnome-initial-setup ; retrait ciblé
   # Module dnf : depuis Fedora 45, rpm-ostree refuse de s'exécuter pendant un build de conteneur.
   - type: dnf
     repos:
+      # Les COPR ne servent qu'au build : ils sont désactivés une fois les paquets installés, comme
+      # Bazzite le fait pour ses propres dépôts tiers. Laissés actifs, chaque mise à jour d'un PC avec
+      # des paquets superposés (rpm-ostree install) les interrogerait.
+      cleanup: true
       copr:
         - atim/starship
         - ilyaz/LACT
@@ -45,7 +49,7 @@ modules:
       # aussi des paquets utilisés sans dépendance RPM déclarée (dbus-broker, rsync, pciutils…).
       auto-remove: false
       packages:
-        # --- Android / Waydroid (service waydroid-container actif) ---
+        # --- Android / Waydroid (lanceur au menu et recette ujust, sans usage ici ; Bazzite désactive déjà son service) ---
         - waydroid
         - waydroid-selinux
         - libgbinder
