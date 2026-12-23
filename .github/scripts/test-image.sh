@@ -62,7 +62,7 @@ if dans_image ujust --summary >/tmp/ujust.txt 2>&1; then
     for recette in update bazzora-update bazzora-doctor restore-skel setup-gsconnect manage-vscode \
                    toggle-amdgpu-overdrive global-fsr4 check-anticheat toggle-proton-hdr \
                    toggle-flatpak-setup clean-bazzora manage-claude-desktop manage-ollama toggle-scx \
-                   toggle-steam-link; do
+                   toggle-moonshine; do
         if grep -qx "$recette" < <(tr ' ' '\n' </tmp/ujust.txt); then
             ok "recette ujust présente : $recette"
         else
@@ -200,17 +200,15 @@ else
     ko "bazzora-btrfs-compress.service invalide"
     sed 's/^/    /' /tmp/verify.log | tail -20
 fi
-# Bascule d'écran Steam Link : service utilisateur livré désactivé (ujust toggle-steam-link)
-# (le mode --user exige XDG_RUNTIME_DIR, absent d'un conteneur)
-if dans_image env XDG_RUNTIME_DIR=/tmp systemd-analyze --user verify /usr/lib/systemd/user/bazzora-steam-link.service >/tmp/verify.log 2>&1; then
-    ok "bazzora-steam-link.service valide (systemd-analyze --user verify)"
+# Moonshine : service livré désactivé (ujust toggle-moonshine), complété pour attendre la connexion
+if dans_image systemd-analyze verify moonshine@root.service >/tmp/verify.log 2>&1; then
+    ok "moonshine@.service valide (systemd-analyze verify)"
 else
-    ko "bazzora-steam-link.service invalide"
+    ko "moonshine@.service invalide"
     sed 's/^/    /' /tmp/verify.log | tail -20
 fi
-ETAT_SL=$(dans_image systemctl --global is-enabled bazzora-steam-link.service 2>/dev/null || true)
-[ "$ETAT_SL" = "disabled" ] && ok "bazzora-steam-link.service désactivé par défaut" \
-    || ko "bazzora-steam-link.service : « ${ETAT_SL:-introuvable} » (disabled attendu)"
+[ "$(etat moonshine@root.service)" = "disabled" ] && ok "moonshine@.service désactivé par défaut" \
+    || ko "moonshine@.service : « $(etat moonshine@root.service) » (disabled attendu)"
 for unite in cockpit.socket cockpit.service; do
     [ "$(etat "$unite")" = "masked" ] && ok "$unite masqué" || ko "$unite non masqué ($(etat "$unite"))"
 done
@@ -253,8 +251,12 @@ for fichier in \
     /usr/libexec/bazzora/doctor \
     /usr/libexec/bazzora/btrfs-compress \
     /usr/libexec/bazzora/update \
-    /usr/libexec/bazzora/steam-link \
-    /usr/lib/systemd/user/bazzora-steam-link.service \
+    /usr/bin/moonshine \
+    /usr/share/bazzora/moonshine/config.toml \
+    /usr/lib/firewalld/services/moonshine.xml \
+    /usr/lib/systemd/system/moonshine@.service.d/10-bazzora.conf \
+    /usr/lib/udev/rules.d/72-moonshine-isolation.rules \
+    /usr/lib/sysusers.d/moonshine.conf \
     /usr/lib/systemd/system/bazzora-btrfs-compress.service \
     /usr/share/bazzora/ujust-masked.list \
     /usr/lib/tuned/profiles/throughput-performance-bazzora/tuned.conf \
@@ -280,7 +282,7 @@ else
     ko "ppd.conf : le mode performance n'utilise pas le profil tuned Bazzora"
 fi
 
-for script in pin-deployment doctor btrfs-compress update steam-link; do
+for script in pin-deployment doctor btrfs-compress update; do
     if dans_image test -x "/usr/libexec/bazzora/$script"; then
         ok "$script exécutable"
     else
@@ -373,14 +375,27 @@ else
     ko "bazzora-update : résumé inattendu"; echo "$RESUME" | sed 's/^/    /'
 fi
 
-# Bascule d'écran Steam Link : pactl et PyGObject présents. Sans session GNOME, le script doit
-# s'arrêter sur son propre message d'erreur, pas sur une exception Python.
-SORTIE_SL=$(dans_image bash -c 'command -v pactl && dbus-run-session /usr/libexec/bazzora/steam-link etat' 2>&1 || true)
-if grep -q '^/.*pactl' <<<"$SORTIE_SL" && grep -q '❌ GNOME (Mutter)' <<<"$SORTIE_SL"; then
-    ok "steam-link : dépendances présentes (pactl, PyGObject)"
+# Moonshine : bibliothèques présentes, configuration de départ lue par le programme lui-même.
+# Sans carte graphique, son diagnostic échoue ensuite : seule la lecture du fichier compte ici.
+LIBS_MS=$(dans_image ldd /usr/bin/moonshine 2>&1 || true)
+if grep -q 'libopus' <<<"$LIBS_MS" && ! grep -q 'not found' <<<"$LIBS_MS"; then
+    ok "moonshine : bibliothèques présentes"
 else
-    ko "steam-link : pactl ou PyGObject absent, ou erreur inattendue"
-    sed 's/^/    /' <<<"$SORTIE_SL" | tail -20
+    ko "moonshine : bibliothèque manquante"
+    sed 's/^/    /' <<<"$LIBS_MS" | tail -20
+fi
+SORTIE_MS=$(dans_image env MOONSHINE_LOG=info timeout 60 moonshine /usr/share/bazzora/moonshine/config.toml healthcheck 2>&1 || true)
+if grep -q 'GPU\|Vulkan' <<<"$SORTIE_MS" && ! grep -q 'configuration file' <<<"$SORTIE_MS"; then
+    ok "moonshine : configuration de départ valide"
+else
+    ko "moonshine : configuration de départ refusée ou diagnostic illisible"
+    sed 's/^/    /' <<<"$SORTIE_MS" | tail -20
+fi
+if dans_image firewall-offline-cmd --info-service=moonshine >/tmp/pare-feu.log 2>&1; then
+    ok "pare-feu : service moonshine reconnu"
+else
+    ko "pare-feu : service moonshine invalide"
+    sed 's/^/    /' /tmp/pare-feu.log | tail -10
 fi
 
 if dans_image systemd-tmpfiles --dry-run --create \

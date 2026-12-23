@@ -177,6 +177,8 @@ modules:
       - debloat.sh
       # Nom affiché « Bazzora » (menu GRUB, À propos) : champs d'affichage d'os-release seulement
       - os-release.sh
+      # Moonshine : stream des jeux vers Moonlight (RPM hors dépôt, version et empreinte figées), service désactivé
+      - moonshine.sh
 
   # 5. Flatpaks par défaut (écosystème épuré)
   - type: default-flatpaks
