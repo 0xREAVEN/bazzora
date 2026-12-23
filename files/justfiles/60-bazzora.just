@@ -51,12 +51,12 @@ restore-skel:
     case "$choice" in
         M|m)
             echo "📁 Copie uniquement des fichiers manquants..."
-            cp -r --update=none /etc/skel/. "$HOME/"
+            cp -R --update=none /etc/skel/. "$HOME/"
             echo -e "✅ \033[32mFichiers manquants restaurés !\033[0m"
             ;;
         E|e)
             echo "⚠️ Copie et écrasement des fichiers existants..."
-            cp -r /etc/skel/. "$HOME/"
+            cp -R /etc/skel/. "$HOME/"
             echo -e "✅ \033[32mDossier personnel réinitialisé avec les paramètres Bazzora !\033[0m"
             ;;
         *)
@@ -85,12 +85,13 @@ restore-skel:
 [group("bazzora")]
 toggle-flatpak-setup ACTION="":
     #!/usr/bin/bash
+    set -eo pipefail
     source /usr/lib/ujust/ujust.sh
-    
+
     # Timers installés par le module BlueBuild default-flatpaks (v2)
     SERVICE="system-flatpak-setup.timer"
     USER_SERVICE="user-flatpak-setup.timer"
-    
+
     if systemctl is-enabled --quiet "$SERVICE" 2>/dev/null; then
         STATUS="Enabled"
     else
@@ -98,7 +99,7 @@ toggle-flatpak-setup ACTION="":
     fi
 
     OPTION="{{ ACTION }}"
-    
+
     if [ "$OPTION" == "help" ]; then
         echo "Utilisation : ujust toggle-flatpak-setup <option>"
         echo "  <option>: Spécifiez l'action pour passer le menu interactif"
@@ -114,14 +115,14 @@ toggle-flatpak-setup ACTION="":
         echo "S'il vous envoie une notification à chaque fois, vous pouvez le désactiver"
         echo "une fois l'installation initiale (ou le rebase) terminée."
         echo ""
-        
+
         if [ "$STATUS" == "Enabled" ]; then
             echo -e "État actuel : ${green}${bold}Activé${normal}"
         else
             echo -e "État actuel : ${yellow}${bold}Désactivé${normal}"
         fi
         echo ""
-        
+
         OPTION=$(ugum choose "Désactiver le service (Recommandé)" "Activer le service" "Quitter sans rien modifier")
     fi
 
@@ -208,6 +209,7 @@ toggle-proton-hdr:
 [group("bazzora")]
 toggle-amdgpu-overdrive:
     #!/usr/bin/bash
+    set -eo pipefail
     source /usr/lib/ujust/ujust.sh
     # Même méthode que bazzite-hardware-setup : seul le bit overdrive (0x4000) est ajouté
     # au masque du pilote, les autres fonctions PowerPlay gardent leur état par défaut.
@@ -288,7 +290,7 @@ toggle-scx ACTION="" SCHED="" MODE="":
 
     loader_actif() { systemctl is-active --quiet scx_loader.service; }
     loader_active_au_demarrage() { [[ $(systemctl is-enabled scx_loader.service 2>/dev/null) == enabled ]]; }
-    config_bazzora() { [[ -f "$CONFIG" ]] && head -n 1 "$CONFIG" | grep -qF "$MARQUE"; }
+    config_bazzora() { [[ -f "$CONFIG" ]] && grep -qF "$MARQUE" <<<"$(head -n 1 "$CONFIG")"; }
     # Ordonnanceur courant en minuscules (vide si aucun) : « running Bpfland in Gaming mode »
     sched_courant() {
         loader_actif || return 0
@@ -315,10 +317,12 @@ toggle-scx ACTION="" SCHED="" MODE="":
             echo -e "En cours      : ${yellow}${bold}aucun${normal} (ordonnanceur du noyau, EEVDF)"
         fi
         if loader_active_au_demarrage; then
-            local defaut
-            defaut=$(sed -n 's/^default_sched *= *"scx_\(.*\)"/\1/p' "$CONFIG" 2>/dev/null)
-            local mode
-            mode=$(sed -n 's/^default_mode *= *"\(.*\)"/\1/p' "$CONFIG" 2>/dev/null)
+            # Le fichier peut manquer (scx_loader activé hors de cette recette) : sed échouerait
+            local defaut="" mode=""
+            if [[ -f "$CONFIG" ]]; then
+                defaut=$(sed -n 's/^default_sched *= *"scx_\(.*\)"/\1/p' "$CONFIG")
+                mode=$(sed -n 's/^default_mode *= *"\(.*\)"/\1/p' "$CONFIG")
+            fi
             if [[ -n "$defaut" ]]; then
                 echo -e "Au démarrage  : ${green}${bold}$defaut${normal}, mode ${mode:-Auto} ($CONFIG)"
             else
@@ -349,7 +353,7 @@ toggle-scx ACTION="" SCHED="" MODE="":
             echo "cosmos  : léger, ordonnanceur par défaut de scx_loader."
             SCHED=$(ugum choose "${choix[@]}")
         fi
-        if ! liste_scheds | tr ' ' '\n' | grep -qx "$SCHED"; then
+        if ! grep -qx "$SCHED" <<<"$(liste_scheds | tr ' ' '\n')"; then
             echo "Ordonnanceur inconnu : « $SCHED ». Disponibles : $(liste_scheds)"
             exit 1
         fi
@@ -745,10 +749,11 @@ manage-ollama ACTION="":
         fi
         if systemctl --user is-active --quiet ollama.service 2>/dev/null; then
             echo -e "Service : ${green}${bold}actif${normal} (http://$ADRESSE)"
-            # Ligne du journal qui nomme la carte retenue pour le calcul
+            # Ligne du journal qui nomme la carte retenue pour le calcul. Elle peut manquer (service
+            # tout juste lancé, journal purgé) : « || true » évite que set -e arrête alors la recette.
             CARTE=$(journalctl --user -u ollama.service -b --no-pager -o cat 2>/dev/null \
                 | grep 'msg="inference compute"' | tail -n 1 \
-                | sed -n 's/.*library=\([^ ]*\).*description="\([^"]*\)".*/\2 (\1)/p')
+                | sed -n 's/.*library=\([^ ]*\).*description="\([^"]*\)".*/\2 (\1)/p' || true)
             echo "Calcul  : ${CARTE:-processeur seul, ou carte non détectée (journalctl --user -u ollama)}"
         else
             echo -e "Service : ${yellow}${bold}arrêté${normal}"
@@ -869,4 +874,5 @@ manage-vscode action="install":
         echo "🗑️ VS Code supprimé."
     else
         echo "Erreur : Utilisez 'ujust manage-vscode install' ou 'ujust manage-vscode uninstall'"
+        exit 1
     fi

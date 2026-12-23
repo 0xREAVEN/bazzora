@@ -30,18 +30,25 @@ esac
 
 # Âge de l'image la plus récente présente sur le PC (démarrée ou en attente). « latest » est reconstruite
 # chaque jour : au-delà de 3 jours, le registre dit si c'est le PC ou la publication qui est en retard.
+# Avec des paquets superposés (rpm-ostree install), « timestamp » est la date du commit local : la date
+# de l'image est alors dans « base-timestamp ».
 AGE_MAX=3
-DATE_IMAGE=$(jq -r '.deployments[0].timestamp // empty' <<<"$STATUS_JSON")
+DATE_IMAGE=$(jq -r '.deployments[0] | (."base-timestamp" // .timestamp) // empty' <<<"$STATUS_JSON")
 if [ -n "$DATE_IMAGE" ]; then
     AGE=$(( ($(date +%s) - DATE_IMAGE) / 86400 ))
     if [ "$AGE" -le "$AGE_MAX" ]; then
         ok "Image récente (construite le $(date -d "@$DATE_IMAGE" '+%d/%m/%Y'))"
     else
+        # « latest » est un index OCI : rpm-ostree retient l'empreinte du manifeste de l'architecture,
+        # alors que « skopeo inspect » affiche celle de l'index. L'image du PC est la dernière publiée
+        # si son empreinte est celle de l'index ou celle d'un de ses manifestes.
+        LATEST=docker://ghcr.io/0xreaven/bazzora:latest
         LOCAL=$(jq -r '.deployments[0]."container-image-reference-digest" // empty' <<<"$STATUS_JSON")
-        PUBLIE=$(timeout 20 skopeo inspect --no-tags --format '{{.Digest}}' docker://ghcr.io/0xreaven/bazzora:latest 2>/dev/null || true)
+        PUBLIE=$(timeout 20 skopeo inspect --no-tags --format '{{.Digest}}' "$LATEST" 2>/dev/null || true)
+        MANIFESTES=$(timeout 20 skopeo inspect --raw "$LATEST" 2>/dev/null | jq -r '.manifests[]?.digest' 2>/dev/null) || PUBLIE=""
         if [ -z "$PUBLIE" ] || [ -z "$LOCAL" ]; then
             warn "Image vieille de $AGE jours (registre injoignable : impossible de dire si une plus récente existe)"
-        elif [ "$PUBLIE" = "$LOCAL" ]; then
+        elif grep -qxF "$LOCAL" <<<"$PUBLIE"$'\n'"$MANIFESTES"; then
             warn "Image vieille de $AGE jours et aucune plus récente publiée : les builds sont bloqués (https://github.com/0xREAVEN/bazzora/actions)"
         else
             warn "Image vieille de $AGE jours, une plus récente est publiée : « ujust bazzora-update »"

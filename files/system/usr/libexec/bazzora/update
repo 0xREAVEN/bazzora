@@ -215,7 +215,8 @@ def main():
 
         if ev.get("msg") == "Updates Completed Successfully":
             reussi = True
-        if ev.get("level") == "ERROR":
+        # « module_fail » répète l'échec d'un module, déjà affiché avec ses dernières lignes
+        if ev.get("level") == "ERROR" and ev.get("msg") != "module_fail":
             erreurs.append(nettoie(ev.get("msg")))
         if not cle:
             continue
@@ -238,7 +239,7 @@ def main():
             affichage.maj(pourcent=base + tranche)
 
     code = processus.wait() if processus else (0 if reussi else 1)
-    if code == 0 and reussi is not False:
+    if code == 0:
         affichage.maj(titre="Terminé", pourcent=100)
     time.sleep(0.4 if TTY else 0)
     affichage.fini.set()
