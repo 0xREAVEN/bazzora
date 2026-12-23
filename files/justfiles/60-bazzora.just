@@ -450,6 +450,103 @@ toggle-scx ACTION="" SCHED="" MODE="":
         *) echo "Aucune modification apportée." ;;
     esac
 
+# Steam Link : passe sur l'écran 16/9 pendant un stream, puis remet la disposition d'origine. Options : enable | disable | essai | status | help, puis le mode (seul ou principal) et l'écran (ex. « ujust toggle-steam-link enable seul MAG27CQ »)
+[group("bazzora")]
+toggle-steam-link ACTION="" MODE="" ECRAN="":
+    #!/usr/bin/bash
+    set -eo pipefail
+    source /usr/lib/ujust/ujust.sh
+    if [[ $(id -u) -eq 0 ]]; then
+        echo "Ne lancez pas cette commande en root."
+        exit 1
+    fi
+    # Le script (détection du stream, bascule par Mutter) et le service utilisateur sont dans
+    # l'image, service désactivé. Mode et écran choisis sont gardés dans ce fichier.
+    SCRIPT=/usr/libexec/bazzora/steam-link
+    SERVICE=bazzora-steam-link.service
+    CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/bazzora/steam-link.conf"
+
+    # Lance le script avec les réglages enregistrés
+    lancer() {
+        (
+            if [[ -f "$CONFIG" ]]; then
+                set -a
+                source "$CONFIG"
+                set +a
+            fi
+            "$SCRIPT" "$@"
+        )
+    }
+
+    afficher_etat() {
+        if systemctl --user is-enabled --quiet "$SERVICE" 2>/dev/null; then
+            echo -e "Bascule automatique : ${green}${bold}activée${normal} ($(systemctl --user is-active "$SERVICE" || true))"
+        else
+            echo -e "Bascule automatique : ${yellow}${bold}désactivée${normal}"
+        fi
+        lancer etat || true
+    }
+
+    activer() {
+        MODE=${MODE:-seul}
+        if [[ "$MODE" != seul && "$MODE" != principal ]]; then
+            echo "Mode inconnu : « $MODE ». Modes : seul, principal."
+            exit 1
+        fi
+        if [[ ! "$ECRAN" =~ ^[A-Za-z0-9\ ._-]*$ ]]; then
+            echo "Nom d'écran invalide : « $ECRAN »."
+            exit 1
+        fi
+        mkdir -p "$(dirname "$CONFIG")"
+        printf '# Écrit par « ujust toggle-steam-link » (Bazzora)\nSTEAM_LINK_MODE=%s\nSTEAM_LINK_ECRAN="%s"\n' \
+            "$MODE" "$ECRAN" > "$CONFIG"
+        systemctl --user enable "$SERVICE"
+        systemctl --user restart "$SERVICE"
+        echo -e "✅ ${green}${bold}Activé${normal}, maintenant et à chaque connexion."
+        lancer etat || true
+        echo "Si Steam demande quel écran partager, choisissez l'écran du stream."
+        echo "Journal : journalctl --user -u $SERVICE"
+    }
+
+    desactiver() {
+        systemctl --user disable --now "$SERVICE"
+        rm -f "$CONFIG"
+        echo -e "${yellow}${bold}Désactivé.${normal} Les écrans ne changent plus pendant un stream."
+    }
+
+    OPTION="{{ ACTION }}"
+    MODE="{{ MODE }}"
+    ECRAN="{{ ECRAN }}"
+    if [[ -z "$OPTION" ]]; then
+        echo "${bold}Steam Link : bascule automatique sur l'écran 16/9${normal}"
+        afficher_etat
+        echo ""
+        OPTION=$(ugum choose \
+            "Essayer 10 secondes" \
+            "Activer : écran 16/9 seul, les autres éteints" \
+            "Activer : écran 16/9 principal, les autres allumés" \
+            "Désactiver" \
+            "Quitter sans rien modifier")
+    fi
+    case "$OPTION" in
+        "Essayer 10 secondes"|essai) lancer essai ;;
+        "Activer : écran 16/9 seul, les autres éteints") MODE=seul; activer ;;
+        "Activer : écran 16/9 principal, les autres allumés") MODE=principal; activer ;;
+        enable) activer ;;
+        "Désactiver"|disable) desactiver ;;
+        status) afficher_etat ;;
+        help)
+            echo "Utilisation : ujust toggle-steam-link <option> [mode] [écran]"
+            echo "  enable   bascule à chaque stream Steam, retour 5 s après la fin"
+            echo "  disable  ne change plus les écrans"
+            echo "  essai    bascule 10 secondes, sans stream"
+            echo "  status   service, écrans et stream en cours"
+            echo "  modes    seul (défaut, les autres écrans s'éteignent) ou principal"
+            echo "  écran    connecteur (DP-3) ou modèle (MAG27CQ) ; sans rien, l'écran 16/9 est détecté"
+            ;;
+        *) echo "Aucune modification apportée." ;;
+    esac
+
 # ==================================================
 # 🤖 APPLICATIONS
 # ==================================================

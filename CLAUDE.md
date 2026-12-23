@@ -38,7 +38,8 @@ de mémoire.
 - `files/system/usr/libexec/bazzora/` : `doctor` (diagnostic en lecture
   seule), `pin-deployment` (épingle de secours avant chaque mise à jour),
   `btrfs-compress` (service de compression), `update` (Python : affichage
-  de `ujust bazzora-update` au-dessus d'uupd, qui fait la vraie mise à jour).
+  de `ujust bazzora-update` au-dessus d'uupd, qui fait la vraie mise à jour),
+  `steam-link` (Python : bascule sur l'écran 16/9 pendant un stream Steam).
 - `files/system/usr/share/bazzora/ujust-masked.list` : recettes ujust de
   Bazzite masquées (attribut `[private]`, toujours appelables par leur nom).
 - `.github/workflows/build.yml` : build, tests, démarrage en VM, promotion.
@@ -76,7 +77,7 @@ pull request. Avant de pousser, au minimum :
 SCRIPTS="files/scripts/*.sh $(grep -l '^#!.*bash' files/system/usr/libexec/bazzora/*) .github/scripts/*.sh"
 for f in $SCRIPTS; do bash -n "$f"; done      # syntaxe (bash -n ne lit qu'un fichier à la fois)
 shellcheck --severity=warning $SCRIPTS        # voir la note ci-dessous
-python3 -m py_compile files/system/usr/libexec/bazzora/update
+python3 -m py_compile files/system/usr/libexec/bazzora/{update,steam-link}
 yq . recipes/recipe.yml > /dev/null           # YAML valide
 just --justfile files/justfiles/60-bazzora.just --list   # justfile lisible
 ```
