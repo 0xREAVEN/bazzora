@@ -167,7 +167,8 @@ de l'étape 3, et la clé Secure Boot (étape 4) s'enrôle après coup avec `uju
    ```
    Sous Windows : `cmd /c copy /b bazzora-latest.iso.part* bazzora-latest.iso`, puis comparer `Get-FileHash bazzora-latest.iso -Algorithm SHA256`
    au fichier `-CHECKSUM` (la vérification de la signature demande `cosign`).
-3. Copier l'ISO sur une clé [Ventoy](https://www.ventoy.net/) ou la flasher avec [BalenaEtcher](https://etcher.balena.io/), puis démarrer dessus.
+3. Copier l'ISO sur une clé [Ventoy](https://www.ventoy.net/) ou la flasher avec [Fedora Media Writer](https://fedoraproject.org/workstation/download)
+   ou [BalenaEtcher](https://etcher.balena.io/), puis démarrer dessus.
    L'installateur (Anaconda, construit par [bootc-image-builder](disk_config/iso.toml)) ne demande que le disque ;
    compte, langue et fuseau horaire se règlent au premier démarrage.
 4. **Secure Boot activé** : au premier redémarrage, l'écran bleu MOK Manager demande d'enrôler la clé Universal Blue :
