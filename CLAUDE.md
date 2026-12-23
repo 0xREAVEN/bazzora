@@ -66,8 +66,9 @@ Toute image est d'abord publiée sous le tag `candidate`, puis :
    réussi.
 
 Ne jamais contourner cet ordre : `latest` ne doit pointer que sur une image
-testée et démarrée. Le build tourne aussi chaque jour à 06:00 UTC, après les
-images de Bazzite.
+testée et démarrée. Le build est aussi planifié chaque jour à 06:00 UTC
+(GitHub le démarre souvent plusieurs heures plus tard) et reprend la dernière
+image publiée par Bazzite.
 
 ## Vérifier un changement
 
@@ -81,12 +82,19 @@ shellcheck --severity=warning $SCRIPTS        # voir la note ci-dessous
 python3 -m py_compile files/system/usr/libexec/bazzora/update
 yq . recipes/recipe.yml > /dev/null           # YAML valide
 just --justfile files/justfiles/60-bazzora.just --list   # justfile lisible
+# Corps des recettes ujust : shellcheck ne lit pas un justfile, just les extrait une à une
+J=files/justfiles/60-bazzora.just
+for r in $(just --justfile "$J" --summary); do
+    just --justfile "$J" --dry-run "$r" 2>&1 | shellcheck --severity=warning --shell=bash --exclude=SC2154,SC2050 -
+done
 ```
 
-shellcheck n'est pas lancé par la CI ; la commande ci-dessus doit rester
-sans avertissement (version 0.12). En particulier, avec `pipefail`, pas de
-`grep -q` ni `grep -m` en fin de tube (SC2337) : lui passer l'entrée par
-`< <(commande)` ou `<<<"$(commande)"`.
+shellcheck n'est pas lancé par la CI ; les commandes ci-dessus doivent rester
+sans avertissement (version 0.12). Pour les recettes, SC2154 et SC2050 sont
+exclus : ce sont des effets de l'extraction (couleurs fournies par `ujust.sh`,
+paramètres vides). En particulier, avec `pipefail`, pas de `grep -q` ni
+`grep -m` en fin de tube (SC2337) : lui passer l'entrée par `< <(commande)` ou
+`<<<"$(commande)"`.
 
 ## Règles
 

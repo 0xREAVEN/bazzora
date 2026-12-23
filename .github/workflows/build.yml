@@ -1,7 +1,7 @@
 name: bluebuild
 on:
   schedule:
-    - cron: "00 06 * * *" # tous les jours à 06:00 UTC, après la publication des images Bazzite
+    - cron: "00 06 * * *" # chaque jour, 06:00 UTC au plus tôt : GitHub démarre souvent ce build plusieurs heures après
   # Les branches de travail sont construites par leur PR : un push ne lance un build que sur main
   push:
     branches:

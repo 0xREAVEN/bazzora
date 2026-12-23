@@ -48,7 +48,8 @@ Aucun gain de performance n'est revendiqué : les réglages ci-dessous n'ont pas
 ## Ajouts
 
 * **Paquets RPM** : [LACT](https://github.com/ilya-zlobintsev/LACT) (COPR `ilyaz/LACT`) avec le démon `lactd` activé au démarrage,
-  Starship (COPR `atim/starship`), GParted, Papirus, gnome-initial-setup.
+  Starship (COPR `atim/starship`), GParted, Papirus, gnome-initial-setup. Les deux dépôts COPR ne servent qu'au build :
+  ils sont désactivés dans l'image.
 * **Curseur Bibata Modern Ice** (version figée, empreinte SHA-256 vérifiée au build), thème sombre `adw-gtk3-dark`, icônes Papirus-Dark.
 * **Flatpaks installés au premier démarrage** : applications GNOME de base, Firefox, Mission Center, Flatseal, Warehouse,
   Gear Lever, Extension Manager, Refine, Heroic, Faugus Launcher, ProtonPlus, GOverlay (liste dans [recipe.yml](recipes/recipe.yml)).
@@ -96,10 +97,11 @@ Aucun gain de performance n'est revendiqué : les réglages ci-dessous n'ont pas
 Liste complète et commentée dans [recipe.yml](recipes/recipe.yml) : 88 paquets, environ 885 Mio une fois installés
 (relevé dans le build du 21 décembre 2026, Fedora 45).
 
-* **Retirés parce qu'ils tournent ou se chargent au démarrage** : Waydroid, agents de machines virtuelles
+* **Retirés parce qu'ils tournent ou se chargent au démarrage** : agents de machines virtuelles
   (QEMU, Spice, VMware, VirtualBox, Hyper-V), `intel-lpmd`, modules System76, adaptateur GameCube (`gcadapter_oc`), Looking Glass (`kvmfr`).
 * **Retirés parce qu'ils s'affichent** : Lutris, Yelp, Web App Manager, l'interface de cardwire, l'ancien
-  bazzite-updater, les presets et la recherche Steam Deck (Yafti), l'extension User Themes, Fish.
+  bazzite-updater, les presets et la recherche Steam Deck (Yafti), l'extension User Themes, Fish, et Waydroid
+  (lanceur et recette `ujust` ; Bazzite livre déjà son service désactivé) avec les scripts qui l'accompagnent.
 * **Retirés pour la place disque** : firmwares et bibliothèques Intel/Nvidia (≈ 365 Mo).
 * **Bibliothèques orphelines** : celles qui ne servaient qu'à un composant retiré, soit LLVM 22 pour l'OpenCL Intel
   (≈ 260 Mo), les KDE Frameworks de l'ancien bazzite-updater (≈ 75 Mo) et la pile LXC de Waydroid. Les bibliothèques
@@ -184,7 +186,7 @@ systemctl reboot
 
 ## Retour arrière et sécurité
 
-* **Version Fedora maîtrisée** : la recette suit `bazzite-gnome:stable-45`, qui reçoit chaque jour les mises à jour de Bazzite
+* **Version Fedora maîtrisée** : la recette suit `bazzite-gnome:stable-45`, qui reçoit les mises à jour de Bazzite
   sans changer de version majeure. Le passage à Fedora 46 se fait en changeant `image-version` dans une PR testée ;
   la CI et l'ISO lisent cette valeur.
 * **Mises à jour découpées** : l'image est reconstruite en couches stables (`build-chunked-oci`), si bien qu'une mise à jour

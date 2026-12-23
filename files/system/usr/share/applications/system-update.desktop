@@ -2,8 +2,8 @@
 Type=Application
 Name=System Update
 Name[fr]=Mises à jour système
-Comment=Update system, Flatpaks, containers and brew
-Comment[fr]=Mettre à jour le système, les Flatpaks, Homebrew et les conteneurs
+Comment=Update system, Flatpaks and brew
+Comment[fr]=Mettre à jour le système, les Flatpaks et Homebrew
 Icon=/usr/share/ublue-os/icons/update.svg
 Categories=System;Utility;
 Terminal=false
