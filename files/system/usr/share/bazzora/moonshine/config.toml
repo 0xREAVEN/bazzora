@@ -1,0 +1,42 @@
+# Configuration de départ de Moonshine, copiée par « ujust toggle-moonshine enable » dans
+# ~/.config/moonshine/config.toml si ce fichier n'existe pas. Elle se modifie ensuite dans le
+# panneau de Moonshine (http://localhost:47990) ou à la main. Tout le reste garde les valeurs
+# par défaut de Moonshine : https://github.com/hgaiser/moonshine
+
+# Steam n'accepte qu'une instance par utilisateur : s'il est déjà ouvert sur le bureau, le jeu y
+# démarrerait au lieu du stream. Les « pre_command » le ferment d'abord (30 secondes au plus).
+
+[[application]]
+title = "Steam"
+command = ["/usr/bin/steam", "-steamos3", "steam://open/bigpicture"]
+steam_integration = true
+pre_command = [
+    ["/usr/bin/bash", "-c", "if pgrep -x steam >/dev/null; then /usr/bin/steam -shutdown &>/dev/null; for i in $(seq 1 30); do ! pgrep -x steam >/dev/null && break; sleep 1; done; fi"],
+]
+
+# Jeux Steam installés
+[[application_scanner]]
+type = "steam"
+library = "$HOME/.local/share/Steam"
+command = ["/usr/bin/steam", "-steamos3", "-bigpicture", "steam://rungameid/{game_id}"]
+pre_command = [
+    ["/usr/bin/bash", "-c", "if pgrep -x steam >/dev/null; then /usr/bin/steam -shutdown &>/dev/null; for i in $(seq 1 30); do ! pgrep -x steam >/dev/null && break; sleep 1; done; fi"],
+]
+
+# Jeux Heroic et Faugus (Flatpaks de Bazzora). « dbus-run-session » garde le jeu dans l'écran
+# virtuel du stream : sans lui, Flatpak l'ouvrirait sur le bureau.
+[[application_scanner]]
+type = "heroic"
+command = [
+    "dbus-run-session", "--",
+    "flatpak", "run", "com.heroicgameslauncher.hgl",
+    "--no-gui", "heroic://launch?appName={app_name}&runner={runner}",
+]
+
+[[application_scanner]]
+type = "faugus"
+command = [
+    "dbus-run-session", "--",
+    "flatpak", "run", "--command=/app/bin/faugus-launcher", "io.github.Faugus.faugus-launcher",
+    "--game", "{game_id}",
+]

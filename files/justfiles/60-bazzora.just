@@ -450,9 +450,9 @@ toggle-scx ACTION="" SCHED="" MODE="":
         *) echo "Aucune modification apportée." ;;
     esac
 
-# Steam Link : passe sur l'écran 16/9 pendant un stream, puis remet la disposition d'origine. Options : enable | disable | essai | status | help, puis le mode (seul ou principal) et l'écran (ex. « ujust toggle-steam-link enable seul MAG27CQ »)
+# Moonshine : stream des jeux vers Moonlight, dans un écran virtuel séparé du bureau. Options : enable | disable | status | help
 [group("bazzora")]
-toggle-steam-link ACTION="" MODE="" ECRAN="":
+toggle-moonshine ACTION="":
     #!/usr/bin/bash
     set -eo pipefail
     source /usr/lib/ujust/ujust.sh
@@ -460,89 +460,77 @@ toggle-steam-link ACTION="" MODE="" ECRAN="":
         echo "Ne lancez pas cette commande en root."
         exit 1
     fi
-    # Le script (détection du stream, bascule par Mutter) et le service utilisateur sont dans
-    # l'image, service désactivé. Mode et écran choisis sont gardés dans ce fichier.
-    SCRIPT=/usr/libexec/bazzora/steam-link
-    SERVICE=bazzora-steam-link.service
-    CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/bazzora/steam-link.conf"
-
-    # Lance le script avec les réglages enregistrés
-    lancer() {
-        (
-            if [[ -f "$CONFIG" ]]; then
-                set -a
-                source "$CONFIG"
-                set +a
-            fi
-            "$SCRIPT" "$@"
-        )
-    }
+    # Moonshine (RPM) est dans l'image, service désactivé. Le service système tourne sous le compte
+    # de l'utilisateur ; sa configuration est copiée une seule fois, puis se règle dans son panneau.
+    SERVICE="moonshine@$USER.service"
+    CONFIG="$HOME/.config/moonshine/config.toml"
+    MODELE=/usr/share/bazzora/moonshine/config.toml
+    PANNEAU=http://localhost:47990
 
     afficher_etat() {
-        if systemctl --user is-enabled --quiet "$SERVICE" 2>/dev/null; then
-            echo -e "Bascule automatique : ${green}${bold}activée${normal} ($(systemctl --user is-active "$SERVICE" || true))"
+        if systemctl is-enabled --quiet "$SERVICE" 2>/dev/null; then
+            echo -e "Moonshine : ${green}${bold}activé${normal} ($(systemctl is-active "$SERVICE" || true))"
         else
-            echo -e "Bascule automatique : ${yellow}${bold}désactivée${normal}"
+            echo -e "Moonshine : ${yellow}${bold}désactivé${normal}"
         fi
-        lancer etat || true
+        if firewall-cmd --quiet --query-service=moonshine 2>/dev/null; then
+            echo "Pare-feu  : service moonshine ouvert"
+        else
+            echo "Pare-feu  : service moonshine non ouvert"
+        fi
+        echo "Panneau   : $PANNEAU (depuis ce PC seulement)"
+        echo "Journal   : journalctl -u $SERVICE"
     }
 
     activer() {
-        MODE=${MODE:-seul}
-        if [[ "$MODE" != seul && "$MODE" != principal ]]; then
-            echo "Mode inconnu : « $MODE ». Modes : seul, principal."
+        # Sunshine (ujust setup-sunshine) écoute sur les mêmes ports
+        if pgrep -x sunshine >/dev/null; then
+            echo "❌ Sunshine est en cours et utilise les mêmes ports : « ujust setup-sunshine disable » d'abord."
             exit 1
         fi
-        if [[ ! "$ECRAN" =~ ^[A-Za-z0-9\ ._-]*$ ]]; then
-            echo "Nom d'écran invalide : « $ECRAN »."
-            exit 1
+        if [[ ! -e "$CONFIG" ]]; then
+            install -Dm600 "$MODELE" "$CONFIG"
+            echo "Configuration de départ copiée : $CONFIG"
         fi
-        mkdir -p "$(dirname "$CONFIG")"
-        printf '# Écrit par « ujust toggle-steam-link » (Bazzora)\nSTEAM_LINK_MODE=%s\nSTEAM_LINK_ECRAN="%s"\n' \
-            "$MODE" "$ECRAN" > "$CONFIG"
-        systemctl --user enable "$SERVICE"
-        systemctl --user restart "$SERVICE"
+        # Le groupe « moonshine » du paquet n'existe pas forcément dans le /etc du PC (conservé d'une
+        # image à l'autre). Il faut le créer, puis réappliquer les règles udev qui s'en servent.
+        sudo systemd-sysusers /usr/lib/sysusers.d/moonshine.conf
+        sudo modprobe -a uinput uhid cuse
+        sudo udevadm control --reload
+        sudo udevadm trigger --subsystem-match=misc
+        sudo firewall-cmd --quiet --permanent --add-service=moonshine
+        sudo firewall-cmd --quiet --reload
+        sudo systemctl enable "$SERVICE"
+        sudo systemctl restart "$SERVICE"
         echo -e "✅ ${green}${bold}Activé${normal}, maintenant et à chaque connexion."
-        lancer etat || true
-        echo "Si Steam demande quel écran partager, choisissez l'écran du stream."
-        echo "Journal : journalctl --user -u $SERVICE"
+        echo "1. Installez Moonlight (6.0 ou plus récent) sur l'appareil qui reçoit et choisissez ce PC."
+        echo "2. Moonlight affiche un code PIN : saisissez-le dans $PANNEAU, page Clients."
+        echo "Lancer Steam ou un jeu Steam depuis Moonlight ferme d'abord le Steam ouvert sur le bureau."
     }
 
     desactiver() {
-        systemctl --user disable --now "$SERVICE"
-        rm -f "$CONFIG"
-        echo -e "${yellow}${bold}Désactivé.${normal} Les écrans ne changent plus pendant un stream."
+        sudo systemctl disable --now "$SERVICE"
+        sudo firewall-cmd --quiet --permanent --remove-service=moonshine
+        sudo firewall-cmd --quiet --reload
+        echo -e "${yellow}${bold}Désactivé.${normal} Configuration et appareils appairés conservés (~/.config/moonshine)."
     }
 
     OPTION="{{ ACTION }}"
-    MODE="{{ MODE }}"
-    ECRAN="{{ ECRAN }}"
     if [[ -z "$OPTION" ]]; then
-        echo "${bold}Steam Link : bascule automatique sur l'écran 16/9${normal}"
+        echo "${bold}Moonshine : stream des jeux vers Moonlight${normal}"
         afficher_etat
         echo ""
-        OPTION=$(ugum choose \
-            "Essayer 10 secondes" \
-            "Activer : écran 16/9 seul, les autres éteints" \
-            "Activer : écran 16/9 principal, les autres allumés" \
-            "Désactiver" \
-            "Quitter sans rien modifier")
+        OPTION=$(ugum choose "Activer" "Désactiver" "Quitter sans rien modifier")
     fi
     case "$OPTION" in
-        "Essayer 10 secondes"|essai) lancer essai ;;
-        "Activer : écran 16/9 seul, les autres éteints") MODE=seul; activer ;;
-        "Activer : écran 16/9 principal, les autres allumés") MODE=principal; activer ;;
-        enable) activer ;;
+        "Activer"|enable) activer ;;
         "Désactiver"|disable) desactiver ;;
         status) afficher_etat ;;
         help)
-            echo "Utilisation : ujust toggle-steam-link <option> [mode] [écran]"
-            echo "  enable   bascule à chaque stream Steam, retour 5 s après la fin"
-            echo "  disable  ne change plus les écrans"
-            echo "  essai    bascule 10 secondes, sans stream"
-            echo "  status   service, écrans et stream en cours"
-            echo "  modes    seul (défaut, les autres écrans s'éteignent) ou principal"
-            echo "  écran    connecteur (DP-3) ou modèle (MAG27CQ) ; sans rien, l'écran 16/9 est détecté"
+            echo "Utilisation : ujust toggle-moonshine <option>"
+            echo "  enable   lance Moonshine maintenant et à chaque connexion, ouvre le pare-feu"
+            echo "  disable  l'arrête et referme le pare-feu"
+            echo "  status   service, pare-feu et adresse du panneau"
             ;;
         *) echo "Aucune modification apportée." ;;
     esac

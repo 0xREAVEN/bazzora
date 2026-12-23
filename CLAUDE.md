@@ -30,16 +30,17 @@ de mémoire.
   y compris les logos (`usr/share/bazzora/logo/`, icônes et `pixmaps`
   remplacés, filigrane Plymouth) et les surcharges systemd d'uupd.
 - `files/scripts/` : scripts exécutés au build. `debloat.sh` (extensions
-  GNOME, overrides glib, curseur, recettes ujust masquées) et
-  `os-release.sh` (nom affiché « Bazzora » dans GRUB et À propos).
+  GNOME, overrides glib, curseur, recettes ujust masquées),
+  `os-release.sh` (nom affiché « Bazzora » dans GRUB et À propos) et
+  `moonshine.sh` (RPM de Moonshine, version et empreinte figées, à mettre à
+  jour à la main : Dependabot ne le suit pas).
 - `files/justfiles/60-bazzora.just` : les commandes `ujust` de Bazzora. La
   dernière ligne de commentaire au-dessus d'une recette sert de description.
   Toute recette va dans `[group("bazzora")]` (vérifié par `test-image.sh`).
 - `files/system/usr/libexec/bazzora/` : `doctor` (diagnostic en lecture
   seule), `pin-deployment` (épingle de secours avant chaque mise à jour),
   `btrfs-compress` (service de compression), `update` (Python : affichage
-  de `ujust bazzora-update` au-dessus d'uupd, qui fait la vraie mise à jour),
-  `steam-link` (Python : bascule sur l'écran 16/9 pendant un stream Steam).
+  de `ujust bazzora-update` au-dessus d'uupd, qui fait la vraie mise à jour).
 - `files/system/usr/share/bazzora/ujust-masked.list` : recettes ujust de
   Bazzite masquées (attribut `[private]`, toujours appelables par leur nom).
 - `.github/workflows/build.yml` : build, tests, démarrage en VM, promotion.
@@ -77,7 +78,7 @@ pull request. Avant de pousser, au minimum :
 SCRIPTS="files/scripts/*.sh $(grep -l '^#!.*bash' files/system/usr/libexec/bazzora/*) .github/scripts/*.sh"
 for f in $SCRIPTS; do bash -n "$f"; done      # syntaxe (bash -n ne lit qu'un fichier à la fois)
 shellcheck --severity=warning $SCRIPTS        # voir la note ci-dessous
-python3 -m py_compile files/system/usr/libexec/bazzora/{update,steam-link}
+python3 -m py_compile files/system/usr/libexec/bazzora/update
 yq . recipes/recipe.yml > /dev/null           # YAML valide
 just --justfile files/justfiles/60-bazzora.just --list   # justfile lisible
 ```

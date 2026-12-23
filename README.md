@@ -61,10 +61,12 @@ Aucun gain de performance n'est revendiqué : les réglages ci-dessous n'ont pas
   sans écraser les fichiers existants.
 * **Bannière d'accueil du terminal** avec les commandes utiles et une astuce ; `ujust toggle-user-motd` la masque.
 * **Raccourci « Mises à jour système »** dans les applications : il lance `ujust bazzora-update`.
-* **Bascule d'écran pour Steam Link** (désactivée par défaut) : `ujust toggle-steam-link enable` passe le bureau sur l'écran 16/9
-  au début d'un stream Steam, puis remet la disposition d'origine 5 secondes après la fin. Les autres écrans s'éteignent
-  (mode `seul`) ou restent allumés (mode `principal`). La configuration d'écrans enregistrée par GNOME n'est jamais modifiée
-  ([steam-link](files/system/usr/libexec/bazzora/steam-link)).
+* **[Moonshine](https://github.com/hgaiser/moonshine)** (désactivé par défaut, version figée, empreinte SHA-256 vérifiée au build) :
+  stream des jeux vers l'application [Moonlight](https://moonlight-stream.org/) (6.0 ou plus récente). Chaque jeu tourne dans son
+  propre écran virtuel : les écrans du bureau et leur HDR ne changent pas. `ujust toggle-moonshine enable` l'active, ouvre le
+  pare-feu et copie une [configuration de départ](files/system/usr/share/bazzora/moonshine/config.toml) (Steam, Heroic, Faugus).
+  Lancer un jeu Steam ferme d'abord le Steam du bureau. Un seul appareil à la fois ; ne pas ouvrir ses ports sur internet
+  (passer par un VPN comme Tailscale).
 * **Logo Bazzora** (cristal de bazzite et croix de manette, palette Fedora), en SVG :
   [logo seul](files/system/usr/share/bazzora/logo/bazzora.svg), [avec le nom](files/system/usr/share/bazzora/logo/bazzora-nom.svg),
   [avec le nom, pour fond clair](.github/images/bazzora-nom-clair.svg) (README seulement). Il remplace celui de Bazzite :
@@ -129,7 +131,7 @@ ujust bazzora-doctor            # Diagnostic en lecture seule : image, GPU, rég
 ujust toggle-amdgpu-overdrive   # Ajoute le bit overdrive (0x4000) au masque amdgpu, comme Bazzite, pour LACT
 ujust toggle-proton-hdr         # Proton Wayland + HDR pour tous les jeux, ou état HDR de chaque écran (Proton récent requis)
 ujust toggle-scx                # Ordonnanceur sched_ext (bpfland, lavd…) : essai, activation au démarrage, retour au noyau
-ujust toggle-steam-link         # Passe sur l'écran 16/9 pendant un stream Steam Link, puis revient : essai, activation, arrêt
+ujust toggle-moonshine          # Moonshine : stream des jeux vers Moonlight, sans toucher aux écrans du bureau : activation, arrêt, état
 ujust check-anticheat           # (Bazzite) Prérequis Easy Anti-Cheat ; --set-kargs pose les arguments noyau
 ujust global-fsr4               # (Bazzite) Upgrade FSR 4 global sur RDNA 4 (pilote Windows d'AMD à télécharger)
 ujust configure-snapshots       # (Bazzite) Snapshots snapper de /var/home
