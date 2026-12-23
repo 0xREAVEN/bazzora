@@ -483,11 +483,16 @@ toggle-moonshine ACTION="":
     }
 
     activer() {
-        # Sunshine (ujust setup-sunshine) écoute sur les mêmes ports
-        if pgrep -x sunshine >/dev/null; then
-            echo "❌ Sunshine est en cours et utilise les mêmes ports : « ujust setup-sunshine disable » d'abord."
-            exit 1
-        fi
+        # Sunshine (Bazzite : « ujust setup-sunshine », Flatpak ou Homebrew) utilise les mêmes ports,
+        # panneau compris : refuser s'il tourne (« sunshine » ou « sunshine-<version> ») ou s'il
+        # démarre avec la session.
+        local unite
+        for unite in app-dev.lizardbyte.app.Sunshine homebrew.sunshine homebrew.sunshine-beta; do
+            if pgrep '^sunshine' >/dev/null || systemctl --user is-enabled --quiet "$unite" 2>/dev/null; then
+                echo "❌ Sunshine est actif et utilise les mêmes ports : « ujust setup-sunshine disable » d'abord."
+                exit 1
+            fi
+        done
         if [[ ! -e "$CONFIG" ]]; then
             install -Dm600 "$MODELE" "$CONFIG"
             echo "Configuration de départ copiée : $CONFIG"
