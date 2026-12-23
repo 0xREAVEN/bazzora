@@ -45,7 +45,10 @@ if [ -n "$DATE_IMAGE" ]; then
         LATEST=docker://ghcr.io/0xreaven/bazzora:latest
         LOCAL=$(jq -r '.deployments[0]."container-image-reference-digest" // empty' <<<"$STATUS_JSON")
         PUBLIE=$(timeout 20 skopeo inspect --no-tags --format '{{.Digest}}' "$LATEST" 2>/dev/null || true)
-        MANIFESTES=$(timeout 20 skopeo inspect --raw "$LATEST" 2>/dev/null | jq -r '.manifests[]?.digest' 2>/dev/null) || PUBLIE=""
+        MANIFESTES=""
+        if [ -n "$PUBLIE" ]; then
+            MANIFESTES=$(timeout 20 skopeo inspect --raw "$LATEST" 2>/dev/null | jq -r '.manifests[]?.digest' 2>/dev/null) || PUBLIE=""
+        fi
         if [ -z "$PUBLIE" ] || [ -z "$LOCAL" ]; then
             warn "Image vieille de $AGE jours (registre injoignable : impossible de dire si une plus récente existe)"
         elif grep -qxF "$LOCAL" <<<"$PUBLIE"$'\n'"$MANIFESTES"; then

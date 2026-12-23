@@ -123,7 +123,8 @@ toggle-flatpak-setup ACTION="":
         fi
         echo ""
 
-        OPTION=$(ugum choose "Désactiver le service (Recommandé)" "Activer le service" "Quitter sans rien modifier")
+        # Menu quitté par Échap : ugum sort en erreur, la recette continue jusqu'à « Aucune modification »
+        OPTION=$(ugum choose "Désactiver le service (Recommandé)" "Activer le service" "Quitter sans rien modifier") || true
     fi
 
     case "${OPTION}" in
@@ -233,7 +234,8 @@ toggle-amdgpu-overdrive:
         echo "Pour n'activer que l'overdrive : Désactiver, redémarrer, puis Activer."
     fi
     echo ""
-    ACTION=$(ugum choose "Activer l'overdrive" "Désactiver l'overdrive" "Annuler")
+    # Menu quitté par Échap : ugum sort en erreur, la recette continue jusqu'à « Aucune modification »
+    ACTION=$(ugum choose "Activer l'overdrive" "Désactiver l'overdrive" "Annuler") || true
     case "$ACTION" in
         "Activer l'overdrive")
             if [ -n "$KARG" ]; then
