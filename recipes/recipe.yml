@@ -1,7 +1,7 @@
 name: bazzora
-description: Image Bazzite-GNOME debloatée et optimisée pour PC Gaming Full AMD.
+description: Image Bazzite-GNOME debloatée pour PC Gaming Full AMD.
 base-image: ghcr.io/ublue-os/bazzite-gnome
-# Version Fedora suivie : « stable-<N> » reçoit chaque jour les mises à jour de Bazzite pour Fedora N,
+# Version Fedora suivie : « stable-<N> » reçoit les mises à jour de Bazzite pour Fedora N,
 # sans jamais changer de version majeure. Pour passer à Fedora N+1, modifier ce tag dans une PR :
 # la CI (image de comparaison des tests) et l'ISO (dépôts Fedora de l'installateur) lisent cette valeur, rien d'autre n'est à changer.
 image-version: stable-45
@@ -18,10 +18,14 @@ modules:
       - source: system
         destination: /
 
-  # 2. Paquets RPM : ajout de Starship, LACT, GParted, Papirus ; retrait ciblé
+  # 2. Paquets RPM : ajout de Starship, LACT, GParted, Papirus, gnome-initial-setup ; retrait ciblé
   # Module dnf : depuis Fedora 45, rpm-ostree refuse de s'exécuter pendant un build de conteneur.
   - type: dnf
     repos:
+      # Les COPR ne servent qu'au build : ils sont désactivés une fois les paquets installés, comme
+      # Bazzite le fait pour ses propres dépôts tiers. Laissés actifs, chaque mise à jour d'un PC avec
+      # des paquets superposés (rpm-ostree install) les interrogerait.
+      cleanup: true
       copr:
         - atim/starship
         - ilyaz/LACT
@@ -45,7 +49,7 @@ modules:
       # aussi des paquets utilisés sans dépendance RPM déclarée (dbus-broker, rsync, pciutils…).
       auto-remove: false
       packages:
-        # --- Android / Waydroid (service waydroid-container actif) ---
+        # --- Android / Waydroid (lanceur au menu et recette ujust, sans usage ici ; Bazzite désactive déjà son service) ---
         - waydroid
         - waydroid-selinux
         - libgbinder

@@ -83,6 +83,10 @@ class Module:
                 if paquets:
                     return pluriel(paquets, "paquet") + " mis à jour"
                 return "nouvelle version prête"
+            # Sans paquet superposé, uupd passe par bootc : la sortie est alors la progression
+            # JSON de bootc (tâches pulling, importing, staging), pas le texte de rpm-ostree
+            if re.search(r'"task"\s*:\s*"(pulling|importing|staging)"', texte):
+                return "nouvelle image téléchargée"
             return "terminé"
         if self.cle == "brew":
             m = re.search(r"Upgraded (\d+) outdated package", texte)
@@ -189,6 +193,7 @@ def main():
     base, tranche = 0.0, 25.0
     reussi = None
     erreurs = []
+    manuels = []
 
     def arret(*_):
         affichage.fini.set()
@@ -215,8 +220,19 @@ def main():
 
         if ev.get("msg") == "Updates Completed Successfully":
             reussi = True
-        if ev.get("level") == "ERROR":
+        # « module_fail » répète l'échec d'un module, déjà affiché avec ses dernières lignes
+        if ev.get("level") == "ERROR" and ev.get("msg") != "module_fail":
             erreurs.append(nettoie(ev.get("msg")))
+        # Casks Homebrew qu'uupd laisse de côté parce qu'ils demandent sudo : deux enregistrements
+        # WARN les nomment (« casks » dans le module brew, « packages » dans le récapitulatif de fin)
+        if ev.get("level") == "WARN":
+            for champ in ("casks", "packages"):
+                noms = ev.get(champ)
+                for nom in noms if isinstance(noms, list) else []:
+                    nom = nettoie(str(nom))
+                    # Seul un nom de cask plausible est recopié dans la commande proposée
+                    if re.fullmatch(r"[A-Za-z0-9@._+/-]+", nom) and nom not in manuels:
+                        manuels.append(nom)
         if not cle:
             continue
 
@@ -238,7 +254,7 @@ def main():
             affichage.maj(pourcent=base + tranche)
 
     code = processus.wait() if processus else (0 if reussi else 1)
-    if code == 0 and reussi is not False:
+    if code == 0:
         affichage.maj(titre="Terminé", pourcent=100)
     time.sleep(0.4 if TTY else 0)
     affichage.fini.set()
@@ -254,6 +270,9 @@ def main():
             print(f"  {GRIS}{l}{RAZ}")
     for e in erreurs[-3:]:
         print(f"{ROUGE}Erreur : {e}{RAZ}")
+    if manuels:
+        print(f"\n{JAUNE}{GRAS}Homebrew : {pluriel(len(manuels), 'paquet')} à mettre à jour à la main{RAZ} (sudo demandé)")
+        print(f"  brew upgrade --cask {' '.join(manuels)}")
 
     print()
     try:
@@ -263,7 +282,9 @@ def main():
         redemarrer = False
     if redemarrer:
         print(f"🔁 {GRAS}Nouvelle version prête : redémarre pour l'appliquer.{RAZ}")
-    if code == 0 and not echecs:
+    if code == 0 and not echecs and manuels:
+        print(f"✅ {VERT}{GRAS}Mise à jour terminée.{RAZ} Reste la commande brew ci-dessus.")
+    elif code == 0 and not echecs:
         print(f"🎉 {VERT}{GRAS}Tout est à jour.{RAZ}")
     else:
         print(f"⚠️  {JAUNE}{GRAS}La mise à jour a rencontré un problème.{RAZ}")

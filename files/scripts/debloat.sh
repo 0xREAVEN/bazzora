@@ -52,7 +52,7 @@ chmod -R u=rwX,go=rX /usr/share/icons/Bibata-Modern-Ice
 # /usr/share/icons/default/index.theme est fourni par le module files (files/system)
 # Aucun réglage Flatpak n'est nécessaire : Flatpak expose /usr/share/icons dans /run/host/share/icons
 
-# Création de l'override de thème et d'optimisations Mutter Gaming Bazzora
+# Création de l'override de thème et de réglages Mutter de Bazzora
 # check-alive-timeout n'est pas redéfini : la valeur de Bazzite (20 s, zz0-00-bazzite-desktop-silverblue-global)
 # laisse le temps aux écrans de chargement tout en gardant la fenêtre « L'application ne répond pas ».
 cat << 'EOF' > /usr/share/glib-2.0/schemas/zz0-04-bazzora-theme.gschema.override
@@ -262,6 +262,12 @@ test -f /usr/lib/tuned/profiles/throughput-performance-bazzite/tuned.conf
 
 echo "7. Suppression des raccourcis d'applications obsolètes ou indésirables..."
 rm -f /usr/share/applications/*waydroid*.desktop /usr/share/applications/Waydroid*.desktop
+# Accompagnement de Waydroid que Bazzite livre hors du paquet (lanceur, scripts, règles polkit, images
+# du raccourci Steam) : sans le paquet waydroid, plus rien ne les appelle.
+rm -rf /usr/share/applications/Waydroid
+rm -f /usr/bin/waydroid-launcher /usr/bin/waydroid-choose-gpu /etc/default/waydroid-launcher \
+    /usr/libexec/waydroid-container-{restart,start,stop} /usr/libexec/waydroid-fix-controllers \
+    /usr/share/polkit-1/actions/org.bazzite.waydroid.policy /usr/share/polkit-1/rules.d/30-waydroid.rules
 rm -f /usr/share/applications/bazzite-documentation.desktop
 rm -f /usr/share/applications/discourse.desktop
 

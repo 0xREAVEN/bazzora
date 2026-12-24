@@ -31,18 +31,20 @@ if [ -z "$BOOTED_SUM" ]; then
     exit 0
 fi
 
-# Retire l'épingle Bazzora précédente si elle vise un autre déploiement
+# Retire l'épingle Bazzora précédente si elle vise un autre déploiement. La somme seule ne suffit pas à
+# le retrouver : un changement d'arguments noyau (rpm-ostree kargs) redéploie le même commit, et deux
+# déploiements portent alors la même somme. On vise donc ceux qui ont cette somme, qui sont épinglés
+# et qui ne sont pas le déploiement démarré.
 if [ -s "$ETAT" ]; then
     ANCIEN_SUM=$(<"$ETAT")
-    if [ "$ANCIEN_SUM" != "$BOOTED_SUM" ]; then
-        # L'index ostree suit l'ordre de la liste rpm-ostree
-        ANCIEN_IDX=$(jq --arg c "$ANCIEN_SUM" \
-            '[.deployments[].checksum] | index($c) // empty' <<<"$JSON")
-        if [ -n "$ANCIEN_IDX" ]; then
-            ostree admin pin --unpin "$ANCIEN_IDX" >/dev/null
-            echo "📌 Ancienne épingle retirée (${ANCIEN_SUM:0:12})"
-        fi
-    fi
+    # L'index ostree suit l'ordre de la liste rpm-ostree
+    ANCIENS_IDX=$(jq -r --arg c "$ANCIEN_SUM" \
+        '.deployments | to_entries[]
+         | select(.value.checksum == $c and .value.pinned == true and .value.booted != true) | .key' <<<"$JSON")
+    for IDX in $ANCIENS_IDX; do
+        ostree admin pin --unpin "$IDX" >/dev/null
+        echo "📌 Ancienne épingle retirée (${ANCIEN_SUM:0:12})"
+    done
 fi
 
 if [ "$BOOTED_PINNED" != "true" ]; then
