@@ -66,8 +66,10 @@ Aucun gain de performance n'est revendiqué : les réglages ci-dessous n'ont pas
   stream des jeux vers l'application [Moonlight](https://moonlight-stream.org/) (6.0 ou plus récente). Chaque jeu tourne dans son
   propre écran virtuel : les écrans du bureau et leur HDR ne changent pas. `ujust toggle-moonshine enable` l'active, ouvre le
   pare-feu et copie une [configuration de départ](files/system/usr/share/bazzora/moonshine/config.toml) (Steam, Heroic, Faugus).
-  Lancer un jeu Steam ferme d'abord le Steam du bureau. Un seul appareil à la fois ; ne pas ouvrir ses ports sur internet
-  (passer par un VPN comme Tailscale).
+  Lancer un jeu Steam ferme d'abord le Steam du bureau. Un seul jeu à la fois, qu'un autre appareil appairé peut rejoindre.
+  L'application [Nightjar](https://github.com/RamazanKara/nightjar) fonctionne aussi ; un appareil appairé peut alors mettre
+  le PC en veille, le redémarrer ou l'éteindre (réglable dans le panneau). Ne pas ouvrir ses ports sur internet (passer par
+  un VPN comme Tailscale).
 * **Logo Bazzora** (cristal de bazzite et croix de manette, palette Fedora), en SVG :
   [logo seul](files/system/usr/share/bazzora/logo/bazzora.svg), [avec le nom](files/system/usr/share/bazzora/logo/bazzora-nom.svg),
   [avec le nom, pour fond clair](.github/images/bazzora-nom-clair.svg) (README seulement). Il remplace celui de Bazzite :

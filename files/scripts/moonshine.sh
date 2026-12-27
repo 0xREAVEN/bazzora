@@ -6,8 +6,8 @@
 # Le service (moonshine@<utilisateur>) reste désactivé : « ujust toggle-moonshine » l'active.
 set -euo pipefail
 
-MOONSHINE_VERSION="0.22.0"
-MOONSHINE_SHA256="5f422c9aefaf738344fee889da6d9cab4adafd70fed356d71c8f3a4e7f416d34"
+MOONSHINE_VERSION="0.24.0"
+MOONSHINE_SHA256="5114a5ac811405b82c40fa222114e428cac00599f6a07193f9cd5f0fc23be307"
 
 echo "Installation de Moonshine ${MOONSHINE_VERSION}..."
 TMP="$(mktemp -d)"
