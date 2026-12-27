@@ -32,8 +32,8 @@ de mémoire.
 - `files/scripts/` : scripts exécutés au build. `debloat.sh` (extensions
   GNOME, overrides glib, curseur, recettes ujust masquées),
   `os-release.sh` (nom affiché « Bazzora » dans GRUB et À propos) et
-  `moonshine.sh` (RPM de Moonshine, version et empreinte figées, à mettre à
-  jour à la main : Dependabot ne le suit pas).
+  `moonshine.sh` (RPM de Moonshine, version et empreinte figées, tenues à
+  jour par `moonshine.yml` : Dependabot ne le suit pas).
 - `files/justfiles/60-bazzora.just` : les commandes `ujust` de Bazzora. La
   dernière ligne de commentaire au-dessus d'une recette sert de description.
   Toute recette va dans `[group("bazzora")]` (vérifié par `test-image.sh`).
@@ -47,6 +47,10 @@ de mémoire.
 - `.github/workflows/build-iso.yml` + `disk_config/iso.toml` : l'ISO
   (bootc-image-builder), lancée à la main depuis `main`.
 - `.github/workflows/cleanup.yml` : nettoyage hebdomadaire du registre.
+- `.github/workflows/moonshine.yml` + `.github/scripts/maj-moonshine.sh` :
+  chaque lundi, ouvre une PR `auto/moonshine-<version>` si une release est
+  sortie et y lance la CI. Ne fusionne jamais. Avant la fusion, lire dans la
+  PR les changements du paquet (service, udev, polkit, scripts).
 - `.github/scripts/test-image.sh` et `boot-test.sh` : les tests de l'image.
 - `.github/images/` : images du README absentes de l'image système (logo pour
   fond clair ; pour fond sombre, le README prend `usr/share/bazzora/logo/`).
