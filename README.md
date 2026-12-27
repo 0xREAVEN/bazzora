@@ -211,6 +211,8 @@ systemctl reboot
   est signée avec la même clé (voir Installation).
 * **Chaîne de build** : les actions GitHub sont épinglées par empreinte (SHA) et mises à jour par Dependabot ; un workflow
   hebdomadaire ([cleanup.yml](.github/workflows/cleanup.yml)) supprime les anciennes images candidates du registre.
+  Un autre ([moonshine.yml](.github/workflows/moonshine.yml)) cherche chaque lundi une nouvelle version de Moonshine et
+  ouvre une pull request, testée par la même CI et fusionnée à la main.
 
 ---
 

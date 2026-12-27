@@ -1,0 +1,62 @@
+name: Mise à jour de Moonshine
+
+# Moonshine n'est dans aucun dépôt suivi par dnf ou Dependabot : files/scripts/moonshine.sh fige sa
+# version et son empreinte. Ce workflow cherche une nouvelle release chaque lundi, ouvre une PR et
+# lance la CI dessus. Il ne fusionne jamais.
+#
+# Prérequis : Settings › Actions › General › « Allow GitHub Actions to create and approve pull requests ».
+
+on:
+  schedule:
+    - cron: "23 5 * * 1" # lundi 05:23 UTC, comme Dependabot : une seule PR même si plusieurs versions sortent dans la semaine
+  workflow_dispatch:
+  pull_request: # essai à blanc quand ce workflow ou son script change
+    paths:
+      - .github/workflows/moonshine.yml
+      - .github/scripts/maj-moonshine.sh
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  essai:
+    name: Essai à blanc
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Installation des outils
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libarchive-tools rpm > /dev/null
+
+      - name: Recherche d'une nouvelle version, sans rien publier
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/maj-moonshine.sh --essai
+
+  maj:
+    name: Recherche d'une nouvelle version
+    # Depuis main uniquement : la PR part toujours de la version publiée
+    if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # branche auto/moonshine-<version>
+      pull-requests: write # ouverture de la PR
+      actions: write # lancement de build.yml sur la branche
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Installation des outils
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libarchive-tools rpm > /dev/null
+
+      - name: Ouverture de la PR si une version est sortie
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/maj-moonshine.sh
