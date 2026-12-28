@@ -66,6 +66,8 @@ Aucun gain de performance n'est revendiqué : les réglages ci-dessous n'ont pas
   stream des jeux vers l'application [Moonlight](https://moonlight-stream.org/) (6.0 ou plus récente). Chaque jeu tourne dans son
   propre écran virtuel : les écrans du bureau et leur HDR ne changent pas. `ujust toggle-moonshine enable` l'active, ouvre le
   pare-feu et copie une [configuration de départ](files/system/usr/share/bazzora/moonshine/config.toml) (Steam, Heroic, Faugus).
+  Il active aussi le *linger* (`loginctl enable-linger`) : Moonshine démarre avec le PC, sans ouvrir de session, et les autres
+  services de l'utilisateur aussi. `disable` conserve ce réglage et indique la commande pour l'annuler.
   Lancer un jeu Steam ferme d'abord le Steam du bureau. Un seul jeu à la fois, qu'un autre appareil appairé peut rejoindre.
   L'application [Nightjar](https://github.com/RamazanKara/nightjar) fonctionne aussi ; un appareil appairé peut alors mettre
   le PC en veille, le redémarrer ou l'éteindre (réglable dans le panneau). Ne pas ouvrir ses ports sur internet (passer par
