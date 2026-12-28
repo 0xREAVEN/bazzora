@@ -472,6 +472,7 @@ toggle-moonshine ACTION="":
     CONFIG="$HOME/.config/moonshine/config.toml"
     MODELE=/usr/share/bazzora/moonshine/config.toml
     PANNEAU=http://localhost:47990
+    LINGER="/var/lib/systemd/linger/$USER"
 
     afficher_etat() {
         if systemctl is-enabled --quiet "$SERVICE" 2>/dev/null; then
@@ -483,6 +484,11 @@ toggle-moonshine ACTION="":
             echo "Pare-feu  : service moonshine ouvert"
         else
             echo "Pare-feu  : service moonshine non ouvert"
+        fi
+        if [[ -e "$LINGER" ]]; then
+            echo "Linger    : activé (démarrage avec le PC, sans ouvrir de session)"
+        else
+            echo "Linger    : non activé (démarrage à l'ouverture de session)"
         fi
         echo "Panneau   : $PANNEAU (depuis ce PC seulement)"
         echo "Journal   : journalctl -u $SERVICE"
@@ -511,9 +517,12 @@ toggle-moonshine ACTION="":
         sudo udevadm trigger --subsystem-match=misc
         sudo firewall-cmd --quiet --permanent --add-service=moonshine
         sudo firewall-cmd --quiet --reload
+        # Linger : systemd lance les services de l'utilisateur dès le démarrage du PC et crée son
+        # /run/user/<uid>, sans lequel Moonshine ne démarre pas tant que GDM attend le mot de passe.
+        sudo loginctl enable-linger "$USER"
         sudo systemctl enable "$SERVICE"
         sudo systemctl restart "$SERVICE"
-        echo -e "✅ ${green}${bold}Activé${normal}, maintenant et à chaque connexion."
+        echo -e "✅ ${green}${bold}Activé${normal}, maintenant et à chaque démarrage, sans ouvrir de session."
         echo "1. Installez Moonlight (6.0 ou plus récent) sur l'appareil qui reçoit et choisissez ce PC."
         echo "2. Moonlight affiche un code PIN : saisissez-le dans $PANNEAU, page Clients."
         echo "Lancer Steam ou un jeu Steam depuis Moonlight ferme d'abord le Steam ouvert sur le bureau."
@@ -524,6 +533,11 @@ toggle-moonshine ACTION="":
         sudo firewall-cmd --quiet --permanent --remove-service=moonshine
         sudo firewall-cmd --quiet --reload
         echo -e "${yellow}${bold}Désactivé.${normal} Configuration et appareils appairés conservés (~/.config/moonshine)."
+        # Le linger profite à tous les services de l'utilisateur : ne pas le retirer d'office.
+        if [[ -e "$LINGER" ]]; then
+            echo "Vos autres services utilisateur démarrent toujours sans session (linger conservé)."
+            echo "Pour l'annuler aussi : sudo loginctl disable-linger $USER"
+        fi
     }
 
     OPTION="{{ ACTION }}"
@@ -539,9 +553,9 @@ toggle-moonshine ACTION="":
         status) afficher_etat ;;
         help)
             echo "Utilisation : ujust toggle-moonshine <option>"
-            echo "  enable   lance Moonshine maintenant et à chaque connexion, ouvre le pare-feu"
-            echo "  disable  l'arrête et referme le pare-feu"
-            echo "  status   service, pare-feu et adresse du panneau"
+            echo "  enable   lance Moonshine maintenant et à chaque démarrage, sans ouvrir de session, ouvre le pare-feu"
+            echo "  disable  l'arrête et referme le pare-feu (le linger est conservé)"
+            echo "  status   service, pare-feu, linger et adresse du panneau"
             ;;
         *) echo "Aucune modification apportée." ;;
     esac

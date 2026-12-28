@@ -227,7 +227,7 @@ else
     ko "bazzora-btrfs-compress.service invalide"
     sed 's/^/    /' /tmp/verify.log | tail -20
 fi
-# Moonshine : service livré désactivé (ujust toggle-moonshine), complété pour attendre la connexion
+# Moonshine : service livré désactivé (ujust toggle-moonshine), relancé tant que /run/user/<uid> manque
 if dans_image systemd-analyze verify moonshine@root.service >/tmp/verify.log 2>&1; then
     ok "moonshine@.service valide (systemd-analyze verify)"
 else
